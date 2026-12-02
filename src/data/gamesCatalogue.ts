@@ -625,3 +625,355 @@ export const DEFAULT_GAMES_CATALOGUE: Game[] = RAW_CATALOGUE_TITLES.map((title, 
     categoryIds: [],
   };
 });
+
+/**
+ * Curated map of popular alternate names, acronyms, Roman/Arabic numeral variants,
+ * and community nicknames mapped by game slug.
+ */
+export const GAME_SEARCH_ALIASES: Record<string, string[]> = {
+  minecraft: [
+    'mc',
+    'mcpe',
+    'mcbe',
+    'minecraft pe',
+    'minecraft pocket edition',
+    'minecraft bedrock',
+    'minecraft java',
+    'hypixel',
+    'hypixel skyblock',
+    'mine craft',
+  ],
+  'grand-theft-auto-5': [
+    'gta 5',
+    'gta v',
+    'gtav',
+    'gta5',
+    'grand theft auto v',
+    'gta five',
+    'grand theft auto five',
+    'gta 5 online',
+    'gta v online',
+  ],
+  'grand-theft-auto-online': [
+    'gta online',
+    'gtao',
+    'gta o',
+    'gta 5 online',
+    'gta v online',
+  ],
+  'grand-theft-auto-vi': [
+    'gta 6',
+    'gta vi',
+    'gtavi',
+    'gta6',
+    'grand theft auto 6',
+    'gta six',
+  ],
+  'grand-theft-auto-iv': [
+    'gta 4',
+    'gta iv',
+    'gta4',
+    'gtaiv',
+    'grand theft auto 4',
+  ],
+  'grand-theft-auto-iv-the-lost-and-damned': [
+    'gta tlad',
+    'tlad',
+    'gta 4 lost and damned',
+    'lost and damned',
+  ],
+  'grand-theft-auto-the-ballad-of-gay-tony': [
+    'gta tbogt',
+    'tbogt',
+    'ballad of gay tony',
+    'gta 4 ballad of gay tony',
+  ],
+  'grand-theft-auto-episodes-from-liberty-city': [
+    'gta eflc',
+    'eflc',
+    'episodes from liberty city',
+  ],
+  'grand-theft-auto-iii': [
+    'gta 3',
+    'gta iii',
+    'gta3',
+    'gtaiii',
+    'grand theft auto 3',
+  ],
+  'grand-theft-auto-2': ['gta 2', 'gta ii', 'gta2', 'grand theft auto ii'],
+  'grand-theft-auto': ['gta 1', 'gta i', 'gta1', 'original gta'],
+  'grand-theft-auto-san-andreas': [
+    'gta sa',
+    'gtasa',
+    'san andreas',
+    'gta san andreas',
+    'cj',
+  ],
+  'grand-theft-auto-vice-city': ['gta vc', 'gtavc', 'vice city', 'gta vice city'],
+  'grand-theft-auto-vice-city-stories': ['gta vcs', 'gtavcs', 'vice city stories'],
+  'grand-theft-auto-liberty-city-stories': ['gta lcs', 'gtalcs', 'liberty city stories'],
+  'grand-theft-auto-chinatown-wars': ['gta ctw', 'chinatown wars', 'gta chinatown'],
+  'grand-theft-auto-the-trilogy-the-definitive-edition': [
+    'gta trilogy',
+    'gta definitive edition',
+  ],
+  'grand-theft-auto-advance': ['gta advance', 'gba gta'],
+  'grand-theft-auto-london-1969': ['gta london 1969', 'gta london'],
+  'grand-theft-auto-london-1961': ['gta london 1961'],
+  'counter-strike-2': [
+    'cs2',
+    'cs 2',
+    'csgo',
+    'cs:go',
+    'cs go',
+    'counter strike',
+    'counter strike 2',
+    'counter-strike global offensive',
+  ],
+  fortnite: ['fn', 'fnbr', 'fortnite battle royale', 'vbucks', 'v-bucks'],
+  'elden-ring': ['er', 'shadow of the erdtree', 'sote'],
+  'genshin-impact': ['gi', 'genshin', 'primogems'],
+  'diablo-4': ['d4', 'diablo iv', 'vessel of hatred'],
+  'diablo-2-resurrected': ['d2r', 'd2', 'diablo ii', 'diablo 2'],
+  'diablo-immortal': ['di', 'diablo mobile'],
+  roblox: ['rbx', 'robux', 'rblx'],
+  'call-of-duty': ['cod', 'mw3', 'mw2', 'bo6', 'black ops 6', 'warzone', 'wz', 'modern warfare'],
+  'call-of-duty-mobile': ['codm', 'cod mobile'],
+  'world-of-warcraft': ['wow', 'wow retail', 'the war within', 'tww', 'dragonflight'],
+  'world-of-warcraft-classic': ['wow classic', 'vanilla wow', 'sod', 'season of discovery'],
+  'world-of-warcraft-mists-of-pandaria': ['wow mop', 'mop classic', 'mists of pandaria'],
+  'league-of-legends': ['lol', 'league', 'riot'],
+  'league-of-legends-wild-rift': ['wr', 'wild rift', 'lol mobile', 'lol wr'],
+  'rocket-league': ['rl', 'rocket'],
+  'apex-legends': ['apex'],
+  'old-school-runescape': ['osrs', 'rs07', '2007scape', 'runescape old school', 'osrs gold'],
+  'runescape-3': ['rs3', 'runescape'],
+  'clash-of-clans': ['coc', 'clash'],
+  'clash-royale': ['cr'],
+  'blox-fruits': ['bf', 'blox fruit', 'roblox blox fruits'],
+  'ea-sports-fc': ['fc 25', 'fc25', 'fc 26', 'fc26', 'eafc', 'fifa', 'fifa 25', 'fut', 'ultimate team'],
+  'ea-sports-fc-mobile': ['fc mobile', 'fifa mobile', 'fcm'],
+  'path-of-exile': ['poe', 'poe1', 'poe 1'],
+  'path-of-exile-2': ['poe2', 'poe 2', 'path of exile ii'],
+  overwatch: ['ow', 'ow2', 'overwatch 2'],
+  'brawl-stars': ['bs', 'brawl'],
+  pubg: ['pubg pc', 'battlegrounds', 'playerunknowns battlegrounds'],
+  'playerunknowns-battlegrounds': ['pubg', 'battlegrounds'],
+  'pubg-mobile': ['pubgm', 'bgmi', 'battlegrounds mobile india', 'uc'],
+  'free-fire': ['ff', 'freefire', 'garena ff'],
+  'garena-free-fire': ['ff', 'freefire', 'free fire max', 'ff max'],
+  'mobile-legends': ['ml', 'mlbb', 'mobile legends bang bang'],
+  'honkai-star-rail': ['hsr', 'star rail'],
+  'honkai-impact-3rd': ['hi3', 'honkai 3rd'],
+  'zenless-zone-zero': ['zzz', 'zenless'],
+  'wuthering-waves': ['wuwa', 'ww'],
+  'escape-from-tarkov': ['eft', 'tarkov'],
+  'dead-by-daylight': ['dbd'],
+  'rainbow-six-siege-x': ['r6', 'r6s', 'rainbow six', 'rainbow 6', 'siege'],
+  'final-fantasy-xiv': ['ff14', 'ffxiv', 'final fantasy 14'],
+  'final-fantasy-xi': ['ff11', 'ffxi', 'final fantasy 11'],
+  'elder-scrolls-online': ['eso', 'teso'],
+  'guild-wars-2': ['gw2'],
+  'black-desert-online': ['bdo', 'black desert'],
+  'team-fortress-2': ['tf2'],
+  'teamfight-tactics': ['tft'],
+  'dota-2': ['dota', 'dota2'],
+  'animal-crossing-new-horizons': ['acnh', 'animal crossing'],
+  'ark-survival-ascended': ['asa', 'ark', 'ark survival'],
+  'monster-hunter-now': ['mhn', 'mh now'],
+  'marvel-contest-of-champions': ['mcoc'],
+  'marvel-rivals': ['mr', 'rivals'],
+  'raid-shadow-legends': ['rsl', 'raid'],
+  'rise-of-kingdoms': ['rok'],
+  'Goddess of Victory: Nikke': ['nikke'],
+  'goddess-of-victory-nikke': ['nikke'],
+  'fate-grand-order': ['fgo'],
+  'dragon-ball-legends': ['dbl', 'db legends'],
+  'dragon-ball-z-dokkan-battle': ['dokkan', 'dbz dokkan'],
+  'one-piece-bounty-rush': ['opbr'],
+  'one-piece-treasure-cruise': ['optc'],
+  'pokemon-go': ['pogo', 'poke go'],
+  'pokemon-tcg-pocket': ['ptcgp', 'pokemon pocket', 'tcg pocket'],
+  'pokemon-legends-z-a': ['plza', 'pokemon za', 'legends za'],
+  'yu-gi-oh-master-duel': ['md', 'yugioh', 'master duel'],
+  'cookie-run-kingdom': ['crk'],
+  'seven-deadly-sins': ['7ds', 'sds'],
+  'the-seven-deadly-sins': ['7ds', '7dsgc', 'grand cross'],
+  'throne-and-liberty': ['tl', 'tnl'],
+  'the-division-2': ['td2', 'division 2'],
+  'the-first-descendant': ['tfd'],
+  'forza-horizon-5': ['fh5', 'forza 5'],
+  'forza-horizon-6': ['fh6', 'forza 6'],
+  'sea-of-thieves': ['sot'],
+  'star-citizen': ['sc'],
+  'war-thunder': ['wt'],
+  'world-of-tanks': ['wot'],
+  'world-of-warships': ['wows'],
+  'murder-mystery-2': ['mm2', 'roblox mm2'],
+  'pet-simulator-99': ['ps99', 'pet sim 99'],
+  'adopt-me': ['adm', 'roblox adopt me'],
+  'tower-defense-simulator': ['tds'],
+  'toilet-tower-defense': ['ttd'],
+  'all-star-tower-defense-x': ['astd', 'astdx'],
+  'anime-vanguards': ['av'],
+  'anime-defenders': ['ad'],
+  'anime-last-stand': ['als'],
+  'anime-adventures': ['aa'],
+  'a-universal-time': ['aut'],
+  'grand-piece-online': ['gpo'],
+  'king-legacy': ['kl'],
+  'welcome-to-bloxburg': ['bloxburg'],
+  'bee-swarm-simulator': ['bss'],
+  'car-parking-multipayer': ['cpm'],
+  'car-parking-multiplayer': ['cpm'],
+  'efootball-2027': ['pes', 'efootball'],
+  swtor: ['star wars the old republic', 'old republic'],
+  'valorant': ['val', 'valo', 'vp'],
+};
+
+const ROMAN_TO_ARABIC: Record<string, string> = {
+  i: '1',
+  ii: '2',
+  iii: '3',
+  iv: '4',
+  v: '5',
+  vi: '6',
+  vii: '7',
+  viii: '8',
+  ix: '9',
+  x: '10',
+  xi: '11',
+  xii: '12',
+  xiii: '13',
+  xiv: '14',
+  xv: '15',
+  xvi: '16',
+};
+
+const ARABIC_TO_ROMAN: Record<string, string> = Object.entries(ROMAN_TO_ARABIC).reduce(
+  (acc, [roman, arabic]) => {
+    acc[arabic] = roman;
+    return acc;
+  },
+  {} as Record<string, string>
+);
+
+function normalizeSearchText(input: string): string {
+  return input
+    .toLowerCase()
+    .replace(/['’`]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+/**
+ * Generates all normalized searchable strings (title, slug, automatic initials/acronyms,
+ * Roman/Arabic numeral swaps, and curated aliases) for a game.
+ */
+export function getGameSearchTerms(game: Pick<Game, 'title' | 'slug'>): string[] {
+  const normTitle = normalizeSearchText(game.title);
+  const normSlug = normalizeSearchText(game.slug);
+  const terms = new Set<string>([normTitle, normSlug, normTitle.replace(/\s+/g, '')]);
+
+  // Automatic acronym from words (e.g., "Grand Theft Auto 5" -> "gta5", "gta 5")
+  const stopWords = new Set(['of', 'the', 'and', 'in', 'to', 'for', 'a', 'an', 'vs']);
+  const words = normTitle.split(/\s+/).filter(Boolean);
+  if (words.length >= 2) {
+    const allInitials = words.map((w) => (/^\d+$/.test(w) ? w : w[0])).join('');
+    if (allInitials.length >= 2) terms.add(allInitials);
+
+    const majorInitials = words
+      .filter((w) => !stopWords.has(w))
+      .map((w) => (/^\d+$/.test(w) ? w : w[0]))
+      .join('');
+    if (majorInitials.length >= 2) terms.add(majorInitials);
+  }
+
+  // Roman <-> Arabic numeral variants (e.g., "5" <-> "v", "4" <-> "iv", "14" <-> "xiv")
+  const swappedToRoman = words.map((w) => ARABIC_TO_ROMAN[w] || w).join(' ');
+  const swappedToArabic = words.map((w) => ROMAN_TO_ARABIC[w] || w).join(' ');
+  terms.add(swappedToRoman);
+  terms.add(swappedToArabic);
+  terms.add(swappedToRoman.replace(/\s+/g, ''));
+  terms.add(swappedToArabic.replace(/\s+/g, ''));
+
+  // "Grand Theft Auto ..." automatic "gta ..." expansion
+  if (normTitle.startsWith('grand theft auto')) {
+    const suffix = normTitle.replace(/^grand theft auto\s*/, '').trim();
+    if (suffix) {
+      terms.add(`gta ${suffix}`);
+      terms.add(`gta${suffix.replace(/\s+/g, '')}`);
+      const suffixRoman = suffix
+        .split(/\s+/)
+        .map((w) => ARABIC_TO_ROMAN[w] || w)
+        .join(' ');
+      const suffixArabic = suffix
+        .split(/\s+/)
+        .map((w) => ROMAN_TO_ARABIC[w] || w)
+        .join(' ');
+      terms.add(`gta ${suffixRoman}`);
+      terms.add(`gta${suffixRoman.replace(/\s+/g, '')}`);
+      terms.add(`gta ${suffixArabic}`);
+      terms.add(`gta${suffixArabic.replace(/\s+/g, '')}`);
+    } else {
+      terms.add('gta');
+    }
+  }
+
+  // Curated aliases by slug
+  const curated = GAME_SEARCH_ALIASES[game.slug.toLowerCase()] || [];
+  for (const alias of curated) {
+    const normAlias = normalizeSearchText(alias);
+    if (normAlias) {
+      terms.add(normAlias);
+      terms.add(normAlias.replace(/\s+/g, ''));
+    }
+  }
+
+  return Array.from(terms);
+}
+
+/**
+ * Returns a relevance score (> 0 if matching, 0 if not matching).
+ * Higher score means closer match (exact alias/title > prefix > substring/token match).
+ */
+export function scoreGameSearchMatch(game: Pick<Game, 'title' | 'slug'>, rawQuery: string): number {
+  const normQuery = normalizeSearchText(rawQuery);
+  if (!normQuery) return 1;
+  const compactQuery = normQuery.replace(/\s+/g, '');
+
+  const normTitle = normalizeSearchText(game.title);
+  const compactTitle = normTitle.replace(/\s+/g, '');
+
+  if (normTitle === normQuery || compactTitle === compactQuery) return 100;
+  if (normTitle.startsWith(normQuery) || compactTitle.startsWith(compactQuery)) return 90;
+
+  const terms = getGameSearchTerms(game);
+  for (const term of terms) {
+    if (term === normQuery || term === compactQuery) return 85;
+  }
+  for (const term of terms) {
+    if (term.startsWith(normQuery) || term.startsWith(compactQuery)) return 75;
+  }
+  if (normTitle.includes(normQuery) || compactTitle.includes(compactQuery)) return 65;
+
+  for (const term of terms) {
+    if (term.includes(normQuery) || term.includes(compactQuery)) return 55;
+  }
+
+  // Multi-word token check across combined terms
+  const queryTokens = normQuery.split(/\s+/).filter(Boolean);
+  if (queryTokens.length > 1) {
+    const allTermsJoined = terms.join(' ');
+    if (queryTokens.every((tok) => allTermsJoined.includes(tok))) {
+      return 45;
+    }
+  }
+
+  return 0;
+}
+
+export function matchesGameQuery(game: Pick<Game, 'title' | 'slug'>, rawQuery: string): boolean {
+  return scoreGameSearchMatch(game, rawQuery) > 0;
+}
+

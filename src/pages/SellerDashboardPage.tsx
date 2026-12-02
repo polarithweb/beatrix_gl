@@ -31,6 +31,7 @@ import {
   OrderStatus,
   compressImageToDataUrl,
 } from '../types';
+import { scoreGameSearchMatch } from '../data/gamesCatalogue';
 
 type SellerTab = 'listings' | 'orders' | 'payouts';
 
@@ -128,7 +129,7 @@ export const SellerDashboardPage: React.FC = () => {
   }, [sellerOrders, orderStatusFilter]);
 
   const searchableGames = useMemo(() => {
-    const q = listingGameSearch.trim().toLowerCase();
+    const q = listingGameSearch.trim();
     const merged = new Map<string, Game>();
     games.forEach((g) => merged.set(g.slug.toLowerCase(), g));
     catalogueGames.forEach((g) => {
@@ -136,9 +137,14 @@ export const SellerDashboardPage: React.FC = () => {
         merged.set(g.slug.toLowerCase(), g);
       }
     });
-    return Array.from(merged.values())
-      .filter((g) => !q || g.title.toLowerCase().includes(q))
-      .slice(0, 20);
+    const all = Array.from(merged.values());
+    if (!q) return all.slice(0, 20);
+    return all
+      .map((game) => ({ game, score: scoreGameSearchMatch(game, q) }))
+      .filter((entry) => entry.score > 0)
+      .sort((a, b) => b.score - a.score || a.game.title.localeCompare(b.game.title))
+      .slice(0, 20)
+      .map((entry) => entry.game);
   }, [games, catalogueGames, listingGameSearch]);
 
   const balanceInr = wallet?.balanceInr || 0;
@@ -180,11 +186,12 @@ export const SellerDashboardPage: React.FC = () => {
     setListingFormError(null);
 
     const foundFirestoreGame = games.find((g) => g.id === listingGameId);
-    const foundCatalogueGame = catalogueGames.find(
-      (g) =>
-        g.id === listingGameId ||
-        g.title.toLowerCase() === listingGameSearch.trim().toLowerCase()
-    );
+    const foundCatalogueGame =
+      catalogueGames.find(
+        (g) =>
+          g.id === listingGameId ||
+          g.title.toLowerCase() === listingGameSearch.trim().toLowerCase()
+      ) || searchableGames[0];
     const selectedGame = foundFirestoreGame || foundCatalogueGame;
     const targetCat = categories.find((c) => c.id === listingCategoryId);
 
@@ -864,6 +871,68 @@ export const SellerDashboardPage: React.FC = () => {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      {/* Quick Inline Stock Adjuster */}
+                      <div className="inline-flex items-center gap-1 px-2 py-1 rounded-full black-subbox border border-neutral-700 text-xs font-mono">
+                        <button
+                          type="button"
+                          disabled={item.stock <= 0}
+                          onClick={() =>
+                            updateListing(item.id, {
+                              gameId: item.gameId,
+                              gameSlug: item.gameSlug,
+                              gameTitle: item.gameTitle,
+                              categoryId: item.categoryId,
+                              categoryName: item.categoryName,
+                              title: item.title,
+                              description: item.description,
+                              price: item.price,
+                              stock: Math.max(0, item.stock - 1),
+                              deliverySpeed: item.deliverySpeed,
+                              sellerName: item.sellerName,
+                              sellerRating: item.sellerRating,
+                              imageUrl: item.imageUrl,
+                              active: item.active,
+                              sellerUid: item.sellerUid,
+                            })
+                          }
+                          className="w-5 h-5 rounded-full bg-neutral-900 hover:bg-neutral-800 disabled:opacity-40 text-white font-bold flex items-center justify-center"
+                          title="Decrease stock by 1"
+                          aria-label={`Decrease stock for ${item.title}`}
+                        >
+                          -
+                        </button>
+                        <span className="px-1.5 font-bold text-white tabular-nums" title="Current Stock">
+                          {item.stock}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateListing(item.id, {
+                              gameId: item.gameId,
+                              gameSlug: item.gameSlug,
+                              gameTitle: item.gameTitle,
+                              categoryId: item.categoryId,
+                              categoryName: item.categoryName,
+                              title: item.title,
+                              description: item.description,
+                              price: item.price,
+                              stock: item.stock + 1,
+                              deliverySpeed: item.deliverySpeed,
+                              sellerName: item.sellerName,
+                              sellerRating: item.sellerRating,
+                              imageUrl: item.imageUrl,
+                              active: item.active,
+                              sellerUid: item.sellerUid,
+                            })
+                          }
+                          className="w-5 h-5 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white font-bold flex items-center justify-center"
+                          title="Increase stock by 1"
+                          aria-label={`Increase stock for ${item.title}`}
+                        >
+                          +
+                        </button>
+                      </div>
+
                       <Link
                         to={`/listing/${item.id}`}
                         className="btn-navy-outline px-3 py-1.5 rounded-full text-xs font-bold inline-flex items-center gap-1"

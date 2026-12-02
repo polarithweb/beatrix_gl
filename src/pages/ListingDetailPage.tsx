@@ -323,6 +323,17 @@ export const ListingDetailPage: React.FC = () => {
                 <strong className="text-pink-300">{listing.deliverySpeed}</strong> delivery.
               </p>
               <div className="flex flex-col gap-2.5 pt-2">
+                {resolvedSellerUid && (!user || user.uid !== resolvedSellerUid) && (
+                  <button
+                    type="button"
+                    onClick={handleChatWithSeller}
+                    disabled={openingChat}
+                    className="btn-pink w-full py-3 rounded-full font-display font-bold text-xs transition-all shadow-md inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    <span>{openingChat ? 'Opening Chat...' : `Chat with ${listing.sellerName} Now`}</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => navigate('/orders')}

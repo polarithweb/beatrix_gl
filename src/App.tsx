@@ -31,7 +31,7 @@ const ToastContainer: React.FC = () => {
       {toasts.map((t) => (
         <div
           key={t.id}
-          className={`pointer-events-auto flex items-center justify-between gap-3 px-4 py-3 rounded-2xl border text-xs font-medium black-box-strong shadow-[0_12px_28px_rgba(0,0,0,0.45)] ${
+          className={`pointer-events-auto flex items-start justify-between gap-3 px-4 py-3 rounded-2xl border text-xs font-medium black-box-strong shadow-[0_12px_28px_rgba(0,0,0,0.45)] ${
             t.type === 'success'
               ? 'border-emerald-700 text-emerald-300'
               : t.type === 'error'
@@ -39,15 +39,15 @@ const ToastContainer: React.FC = () => {
               : 'border-neutral-700 text-white'
           }`}
         >
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-start gap-2 min-w-0">
             {t.type === 'success' ? (
-              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
+              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-400" />
             ) : t.type === 'error' ? (
-              <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-400" />
             ) : (
-              <Info className="w-4 h-4 shrink-0 text-pink-400" />
+              <Info className="w-4 h-4 shrink-0 mt-0.5 text-pink-400" />
             )}
-            <span className="truncate">{t.message}</span>
+            <span className="break-words leading-relaxed">{t.message}</span>
           </div>
           <button
             type="button"

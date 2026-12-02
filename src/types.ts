@@ -294,11 +294,26 @@ export async function compressImageToDataUrl(
         const dataUrl = canvas.toDataURL('image/jpeg', quality);
         if (dataUrl.length > FIELD_LIMITS.IMAGE_URL_MAX) {
           const lowerQualityUrl = canvas.toDataURL('image/jpeg', 0.5);
-          if (lowerQualityUrl.length > FIELD_LIMITS.IMAGE_URL_MAX) {
-            reject(new Error('Image is too large even after compression. Please use a smaller image or paste an external URL.'));
+          if (lowerQualityUrl.length <= FIELD_LIMITS.IMAGE_URL_MAX) {
+            resolve(lowerQualityUrl);
             return;
           }
-          resolve(lowerQualityUrl);
+          const smallMaxW = 800;
+          const smallMaxH = 600;
+          const smallRatio = Math.min(1, smallMaxW / width, smallMaxH / height);
+          const smallCanvas = document.createElement('canvas');
+          smallCanvas.width = Math.max(1, Math.round(width * smallRatio));
+          smallCanvas.height = Math.max(1, Math.round(height * smallRatio));
+          const smallCtx = smallCanvas.getContext('2d');
+          if (smallCtx) {
+            smallCtx.drawImage(img, 0, 0, smallCanvas.width, smallCanvas.height);
+            const compactUrl = smallCanvas.toDataURL('image/jpeg', 0.55);
+            if (compactUrl.length <= FIELD_LIMITS.IMAGE_URL_MAX) {
+              resolve(compactUrl);
+              return;
+            }
+          }
+          reject(new Error('Image is too large even after compression. Please use a smaller image or paste an external URL.'));
           return;
         }
         resolve(dataUrl);
@@ -314,4 +329,80 @@ export function parseFooterLink(raw: string): { label: string; url: string } {
   const label = sanitizeText(parts[0] || 'Link', 50);
   const url = (parts[1] || '#/').trim();
   return { label, url };
+}
+
+/**
+ * Translates Firebase Authentication errors into clear, actionable messages.
+ * Returns null when the user intentionally closed or cancelled the sign-in popup.
+ */
+export function formatFirebaseAuthError(error: unknown, hostname?: string): string | null {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code || '')
+      : '';
+  const rawMessage = error instanceof Error ? error.message : String(error || '');
+  const combined = `${code} ${rawMessage}`.toLowerCase();
+  const host = sanitizeText(hostname || '', 120) || 'this domain';
+
+  if (
+    combined.includes('popup-closed-by-user') ||
+    combined.includes('cancelled-popup-request')
+  ) {
+    return null;
+  }
+
+  if (combined.includes('unauthorized-domain')) {
+    return `Domain "${host}" is not authorized in Firebase Authentication. Add "${host}" in Firebase Console -> Authentication -> Settings -> Authorized domains.`;
+  }
+
+  if (combined.includes('popup-blocked')) {
+    return `Sign-in popup was blocked by your browser. Please allow popups for "${host}" and try again.`;
+  }
+
+  if (combined.includes('disallowed-useragent') || combined.includes('web-storage-unsupported')) {
+    return 'Google Sign-In is blocked in this in-app browser or cookies are disabled. Open the site in Chrome or Safari and try again.';
+  }
+
+  if (combined.includes('operation-not-allowed')) {
+    return 'Google Sign-In is not enabled in Firebase Authentication for this project.';
+  }
+
+  if (combined.includes('requests-from-referer') || combined.includes('referrer')) {
+    return `Firebase API key blocked requests from "${host}". Allow "https://${host}/*" in Google Cloud Console API Key HTTP referrer restrictions.`;
+  }
+
+  if (combined.includes('network-request-failed')) {
+    return 'Network error during Google Sign-In. Check your internet connection and try again.';
+  }
+
+  return rawMessage || 'Google Sign-In failed. Please try again.';
+}
+
+/**
+ * Extracts a human-readable error message from standard Errors or JSON-serialized FirestoreErrorInfo strings.
+ */
+export function extractReadableErrorMessage(
+  error: unknown,
+  fallback = 'An unexpected error occurred.'
+): string {
+  const raw = error instanceof Error ? error.message : String(error || '');
+  const trimmed = raw.trim();
+  if (!trimmed) return fallback;
+  if (trimmed.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(trimmed) as {
+        error?: unknown;
+        path?: unknown;
+        operationType?: unknown;
+      };
+      if (typeof parsed.error === 'string' && parsed.error.trim()) {
+        const pathInfo =
+          typeof parsed.path === 'string' && parsed.path.trim() ? ` (${parsed.path})` : '';
+        return `${parsed.error.trim()}${pathInfo}`;
+      }
+    } catch {
+      // Fall through to raw message
+    }
+  }
+  return trimmed;
 }

@@ -449,8 +449,19 @@ service cloud.firestore {
         isValidId(appId) &&
         isValidSellerApplication(incoming()) &&
         incoming().userId == existing().userId &&
-        incoming().createdAt == existing().createdAt &&
-        isAdmin();
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() ||
+          (
+            request.auth.uid == appId &&
+            existing().userId == request.auth.uid &&
+            existing().status in ['Pending', 'Rejected'] &&
+            incoming().status == 'Pending' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'userEmail', 'fullName', 'address', 'phoneNumber',
+              'whatsappNumber', 'nationalIdUrl', 'status', 'updatedAt'
+            ])
+          )
+        );
       allow delete: if isVerifiedUser() && isValidId(appId) && isAdmin();
     }
 

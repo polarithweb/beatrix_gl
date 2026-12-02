@@ -10,6 +10,8 @@ import {
   MIN_WITHDRAWAL_INR,
   FIELD_LIMITS,
   DEFAULT_BRAND_LOGO_PATH,
+  formatFirebaseAuthError,
+  extractReadableErrorMessage,
 } from '../src/types';
 
 describe('Marketplace Security & Validation Utilities', () => {
@@ -51,6 +53,52 @@ describe('Marketplace Security & Validation Utilities', () => {
     assert.equal(getMinWithdrawalInCurrency('INR'), MIN_WITHDRAWAL_INR);
     const usdMin = getMinWithdrawalInCurrency('USD');
     assert.ok(usdMin > 10 && usdMin < 15);
+  });
+
+  it('formats Firebase Auth errors clearly and suppresses user-cancelled popups', () => {
+    assert.equal(
+      formatFirebaseAuthError({ code: 'auth/popup-closed-by-user' }, 'polarithweb.github.io'),
+      null
+    );
+    assert.equal(
+      formatFirebaseAuthError({ code: 'auth/cancelled-popup-request' }, 'polarithweb.github.io'),
+      null
+    );
+
+    const unauthorized = formatFirebaseAuthError(
+      { code: 'auth/unauthorized-domain', message: 'Firebase: Error (auth/unauthorized-domain).' },
+      'polarithweb.github.io'
+    );
+    assert.ok(unauthorized && unauthorized.includes('polarithweb.github.io'));
+    assert.ok(unauthorized && unauthorized.includes('Authorized domains'));
+
+    const blocked = formatFirebaseAuthError(
+      { code: 'auth/popup-blocked' },
+      'polarithweb.github.io'
+    );
+    assert.ok(blocked && blocked.includes('allow popups'));
+
+    const referrer = formatFirebaseAuthError(
+      new Error('auth/requests-from-referer-https://polarithweb.github.io-are-blocked'),
+      'polarithweb.github.io'
+    );
+    assert.ok(referrer && referrer.includes('API key'));
+  });
+
+  it('extracts human-readable messages from JSON-serialized Firestore errors and standard Errors', () => {
+    const jsonErr = new Error(
+      JSON.stringify({
+        error: 'Missing or insufficient permissions.',
+        operationType: 'list',
+        path: 'sellerApplications',
+      })
+    );
+    assert.equal(
+      extractReadableErrorMessage(jsonErr),
+      'Missing or insufficient permissions. (sellerApplications)'
+    );
+    assert.equal(extractReadableErrorMessage(new Error('Plain failure')), 'Plain failure');
+    assert.equal(extractReadableErrorMessage('', 'Fallback msg'), 'Fallback msg');
   });
 });
 
@@ -162,6 +210,35 @@ describe('Games Catalogue & Top 20 Integrity', () => {
     const uniqueImageRefs = new Set(idMatches.map((m) => m.trim()));
     assert.equal(uniqueImageRefs.size, 20);
   });
+
+  it('matches games by alternate names, acronyms, and Roman/Arabic numerals (e.g., mcpe -> Minecraft, GTA V -> Grand Theft Auto 5)', () => {
+    const catalogueSource = fs.readFileSync(
+      path.resolve('src/data/gamesCatalogue.ts'),
+      'utf-8'
+    );
+    assert.match(catalogueSource, /export const GAME_SEARCH_ALIASES/);
+    assert.match(catalogueSource, /'mcpe'/);
+    assert.match(catalogueSource, /'gta v'/);
+    assert.match(catalogueSource, /'csgo'/);
+    assert.match(catalogueSource, /'osrs'/);
+    assert.match(catalogueSource, /'bgmi'/);
+    assert.match(catalogueSource, /export function scoreGameSearchMatch/);
+    assert.match(catalogueSource, /export function matchesGameQuery/);
+
+    const homeSource = fs.readFileSync(path.resolve('src/pages/HomePage.tsx'), 'utf-8');
+    const navbarSource = fs.readFileSync(path.resolve('src/components/Navbar.tsx'), 'utf-8');
+    const sellerSource = fs.readFileSync(
+      path.resolve('src/pages/SellerDashboardPage.tsx'),
+      'utf-8'
+    );
+    const adminSource = fs.readFileSync(path.resolve('src/pages/AdminPage.tsx'), 'utf-8');
+
+    assert.match(homeSource, /scoreGameSearchMatch/);
+    assert.match(homeSource, /matchesGameQuery/);
+    assert.match(navbarSource, /scoreGameSearchMatch/);
+    assert.match(sellerSource, /scoreGameSearchMatch/);
+    assert.match(adminSource, /scoreGameSearchMatch/);
+  });
 });
 
 describe('Seller Studio & Buyer-Seller Chat Integration', () => {
@@ -175,7 +252,7 @@ describe('Seller Studio & Buyer-Seller Chat Integration', () => {
     assert.match(navbarSource, /to="\/seller"/);
   });
 
-  it('enforces seller ownership and chat isolation in firestore.rules', () => {
+  it('enforces seller ownership, KYC resubmission, and chat isolation in firestore.rules', () => {
     const rulesSource = fs.readFileSync(path.resolve('firestore.rules'), 'utf-8');
 
     assert.match(rulesSource, /function isActiveSeller\(\)/);
@@ -183,6 +260,30 @@ describe('Seller Studio & Buyer-Seller Chat Integration', () => {
     assert.match(rulesSource, /match \/messages\/\{messageId\}/);
     assert.match(rulesSource, /incoming\(\)\.sellerUid == request\.auth\.uid/);
     assert.match(rulesSource, /existing\(\)\.sellerUid == request\.auth\.uid/);
+    assert.match(rulesSource, /existing\(\)\.status in \['Pending', 'Rejected'\]/);
+    assert.match(rulesSource, /incoming\(\)\.status == 'Pending'/);
+  });
+
+  it('synchronizes seller verification applications, approvals, bans, and admin auth state', () => {
+    const contextSource = fs.readFileSync(
+      path.resolve('src/context/MarketplaceContext.tsx'),
+      'utf-8'
+    );
+    const adminSource = fs.readFileSync(path.resolve('src/pages/AdminPage.tsx'), 'utf-8');
+    const becomeSellerSource = fs.readFileSync(
+      path.resolve('src/pages/BecomeSellerPage.tsx'),
+      'utf-8'
+    );
+
+    assert.match(contextSource, /adminSyncError/);
+    assert.match(contextSource, /retryAdminSync/);
+    assert.match(contextSource, /getDocs\(collection\(db,\s*'sellerApplications'\)\)/);
+    assert.match(contextSource, /existingSnap\.exists\(\)/);
+    assert.match(contextSource, /existingSellerSnap\.exists\(\)/);
+    assert.match(adminSource, /isAdminAuthorized && user/);
+    assert.match(adminSource, /Pending Seller KYC/);
+    assert.match(adminSource, /Sync Applications Now/);
+    assert.match(becomeSellerSource, /Previous Application Rejected/);
   });
 });
 

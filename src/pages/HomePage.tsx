@@ -10,7 +10,12 @@ import {
 } from 'lucide-react';
 import { useMarketplace } from '../context/MarketplaceContext';
 import defaultGamingBanner from '../assets/images/gaming_hero_clean_banner_1794497280637.jpg';
-import { TOP_20_PROMINENT_GAMES, ProminentGameCard } from '../data/gamesCatalogue';
+import {
+  TOP_20_PROMINENT_GAMES,
+  ProminentGameCard,
+  scoreGameSearchMatch,
+  matchesGameQuery,
+} from '../data/gamesCatalogue';
 import { Game } from '../types';
 
 interface TrustCardData {
@@ -162,21 +167,14 @@ export const HomePage: React.FC = () => {
   }, [games, catalogueGames]);
 
   const searchSuggestions = useMemo(() => {
-    const q = searchFilter.trim().toLowerCase();
+    const q = searchFilter.trim();
     if (!q) return [];
-    const startsWithMatches: Game[] = [];
-    const containsMatches: Game[] = [];
-
-    for (const g of searchableGamesList) {
-      const lowerTitle = g.title.toLowerCase();
-      if (lowerTitle.startsWith(q)) {
-        startsWithMatches.push(g);
-      } else if (lowerTitle.includes(q) || g.slug.toLowerCase().includes(q)) {
-        containsMatches.push(g);
-      }
-    }
-
-    return [...startsWithMatches, ...containsMatches].slice(0, 8);
+    return searchableGamesList
+      .map((game) => ({ game, score: scoreGameSearchMatch(game, q) }))
+      .filter((entry) => entry.score > 0)
+      .sort((a, b) => b.score - a.score || a.game.title.localeCompare(b.game.title))
+      .slice(0, 8)
+      .map((entry) => entry.game);
   }, [searchableGamesList, searchFilter]);
 
   const activeListings = useMemo(() => {
@@ -190,7 +188,8 @@ export const HomePage: React.FC = () => {
         return (
           l.title.toLowerCase().includes(q) ||
           l.gameTitle.toLowerCase().includes(q) ||
-          l.categoryName.toLowerCase().includes(q)
+          l.categoryName.toLowerCase().includes(q) ||
+          matchesGameQuery({ title: l.gameTitle, slug: l.gameSlug }, q)
         );
       }
       return true;

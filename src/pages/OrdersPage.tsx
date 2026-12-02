@@ -11,6 +11,7 @@ import {
   MessageCircle,
 } from 'lucide-react';
 import { useMarketplace } from '../context/MarketplaceContext';
+import { matchesGameQuery } from '../data/gamesCatalogue';
 
 export const OrdersPage: React.FC = () => {
   const navigate = useNavigate();
@@ -35,10 +36,15 @@ export const OrdersPage: React.FC = () => {
       if (statusFilter !== 'All' && o.status !== statusFilter) return false;
       if (orderSearch.trim()) {
         const q = orderSearch.trim().toLowerCase();
+        const derivedSlug = o.gameTitle
+          .toLowerCase()
+          .replace(/[^a-z0-9\s-]/g, '')
+          .replace(/[\s_]+/g, '-');
         return (
           o.id.toLowerCase().includes(q) ||
           o.listingTitle.toLowerCase().includes(q) ||
-          o.gameTitle.toLowerCase().includes(q)
+          o.gameTitle.toLowerCase().includes(q) ||
+          matchesGameQuery({ title: o.gameTitle, slug: derivedSlug }, q)
         );
       }
       return true;

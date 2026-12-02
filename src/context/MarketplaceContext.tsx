@@ -17,6 +17,7 @@ import {
   query,
   where,
   getDoc,
+  getDocs,
 } from 'firebase/firestore';
 import {
   auth,
@@ -47,6 +48,8 @@ import {
   sanitizeText,
   sanitizeSlug,
   isValidImageUrlOrDataUri,
+  formatFirebaseAuthError,
+  extractReadableErrorMessage,
 } from '../types';
 import { DEFAULT_GAMES_CATALOGUE } from '../data/gamesCatalogue';
 
@@ -66,8 +69,10 @@ interface MarketplaceContextValue {
   // Admin Gate
   isAdminUnlocked: boolean;
   isAdminAuthorized: boolean;
+  adminSyncError: string | null;
   unlockAdminWithPassword: (password: string) => Promise<boolean>;
   syncAdminGrantForUser: (currentUser: User) => Promise<void>;
+  retryAdminSync: () => Promise<void>;
   logoutAdmin: () => void;
 
   // Data
@@ -177,6 +182,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     }
   });
   const [hasAdminGrantDoc, setHasAdminGrantDoc] = useState(false);
+  const [adminSyncError, setAdminSyncError] = useState<string | null>(null);
 
   const [siteSettings, setSiteSettings] = useState<SiteSettings | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -211,9 +217,12 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const addToast = useCallback((message: string, type: 'success' | 'error' | 'info' = 'info') => {
     const id = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     setToasts((prev) => [...prev, { id, type, message }]);
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 4200);
+    setTimeout(
+      () => {
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      },
+      type === 'error' ? 9000 : 4200
+    );
   }, []);
 
   const removeToast = useCallback((id: string) => {
@@ -223,8 +232,9 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   // Sync admin grant document in Firestore if user has unlocked the password gate
   const syncAdminGrantForUser = useCallback(async (currentUser: User) => {
     if (!currentUser.email) return;
-    if (currentUser.email === 'priyam.dgp13@gmail.com') {
+    if (currentUser.email.toLowerCase() === 'priyam.dgp13@gmail.com') {
       setHasAdminGrantDoc(true);
+      setAdminSyncError(null);
       return;
     }
     const adminRef = doc(db, 'admins', currentUser.uid);
@@ -232,6 +242,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       const snap = await getDoc(adminRef);
       if (snap.exists()) {
         setHasAdminGrantDoc(true);
+        setAdminSyncError(null);
         return;
       }
       await setDoc(adminRef, {
@@ -241,7 +252,11 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         createdAt: serverTimestamp(),
       });
       setHasAdminGrantDoc(true);
+      setAdminSyncError(null);
     } catch (error) {
+      setAdminSyncError(
+        extractReadableErrorMessage(error, 'Failed to authorize admin session in Firestore.')
+      );
       handleFirestoreError(error, OperationType.WRITE, `admins/${currentUser.uid}`);
     }
   }, []);
@@ -258,7 +273,10 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
           // Handled inside syncAdminGrantForUser
         }
       } else {
-        setHasAdminGrantDoc(currentUser?.email === 'priyam.dgp13@gmail.com');
+        setHasAdminGrantDoc(currentUser?.email?.toLowerCase() === 'priyam.dgp13@gmail.com');
+        if (!currentUser) {
+          setAdminSyncError(null);
+        }
       }
     });
     return () => unsub();
@@ -268,14 +286,19 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     try {
       const result = await signInWithPopup(auth, googleProvider);
       if (result.user && isAdminUnlocked) {
-        await syncAdminGrantForUser(result.user);
+        try {
+          await syncAdminGrantForUser(result.user);
+        } catch {
+          // Non-blocking admin grant sync; user is still authenticated
+        }
       }
       addToast(`Signed in as ${result.user.displayName || result.user.email}`, 'success');
       return result.user;
     } catch (error: unknown) {
-      const msg = error instanceof Error ? error.message : 'Google Sign-In failed';
-      if (!msg.includes('popup-closed-by-user')) {
-        addToast(`Sign-In error: ${msg}`, 'error');
+      const hostname = typeof window !== 'undefined' ? window.location.hostname : '';
+      const formatted = formatFirebaseAuthError(error, hostname);
+      if (formatted) {
+        addToast(`Sign-In error: ${formatted}`, 'error');
       }
       return null;
     }
@@ -285,6 +308,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     try {
       await signOut(auth);
       setHasAdminGrantDoc(false);
+      setAdminSyncError(null);
       setSellerRecord(null);
       setSellerApplication(null);
       setWallet(null);
@@ -325,6 +349,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       // Ignore
     }
     setIsAdminUnlocked(false);
+    setAdminSyncError(null);
     addToast('Logged out of Admin Panel.', 'info');
   }, [addToast]);
 
@@ -332,7 +357,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     isAdminUnlocked &&
       user &&
       user.emailVerified &&
-      (user.email === 'priyam.dgp13@gmail.com' || hasAdminGrantDoc)
+      (user.email?.toLowerCase() === 'priyam.dgp13@gmail.com' || hasAdminGrantDoc)
   );
 
   // Public Marketplace Real-Time Subscriptions
@@ -556,7 +581,15 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         setOrders(items);
       },
       (error) => {
-        handleFirestoreError(error, OperationType.LIST, 'orders');
+        try {
+          handleFirestoreError(error, OperationType.LIST, 'orders');
+        } catch (err) {
+          if (isAdminAuthorized) {
+            setAdminSyncError(
+              extractReadableErrorMessage(err, 'Failed to sync orders from Firestore.')
+            );
+          }
+        }
       }
     );
 
@@ -670,18 +703,83 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
           ...(d.data() as Omit<SellerApplication, 'id'>),
         }));
         items.sort((a, b) => {
-          const tA = a.createdAt?.toMillis?.() || 0;
-          const tB = b.createdAt?.toMillis?.() || 0;
+          const tA = a.updatedAt?.toMillis?.() || a.createdAt?.toMillis?.() || Date.now();
+          const tB = b.updatedAt?.toMillis?.() || b.createdAt?.toMillis?.() || Date.now();
           return tB - tA;
         });
         setAllSellerApplications(items);
+        setAdminSyncError(null);
       },
       (error) => {
-        handleFirestoreError(error, OperationType.LIST, 'sellerApplications');
+        try {
+          handleFirestoreError(error, OperationType.LIST, 'sellerApplications');
+        } catch (err) {
+          const msg = extractReadableErrorMessage(
+            err,
+            'Failed to load seller verification applications from Firestore.'
+          );
+          setAdminSyncError(msg);
+          addToast(`Admin sync error: ${msg}`, 'error');
+        }
       }
     );
     return () => unsubApps();
-  }, [isAdminAuthorized]);
+  }, [isAdminAuthorized, addToast]);
+
+  const retryAdminSync = useCallback(async () => {
+    if (!user) {
+      addToast('Sign in with your Google account first to sync admin data.', 'error');
+      return;
+    }
+    if (!isAdminUnlocked) {
+      addToast('Unlock the admin gate first.', 'error');
+      return;
+    }
+    try {
+      setAdminSyncError(null);
+      await syncAdminGrantForUser(user);
+
+      const [appsSnap, sellersSnap, ordersSnap] = await Promise.all([
+        getDocs(collection(db, 'sellerApplications')),
+        getDocs(collection(db, 'sellers')),
+        getDocs(collection(db, 'orders')),
+      ]);
+
+      const appItems: SellerApplication[] = appsSnap.docs.map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<SellerApplication, 'id'>),
+      }));
+      appItems.sort((a, b) => {
+        const tA = a.updatedAt?.toMillis?.() || a.createdAt?.toMillis?.() || Date.now();
+        const tB = b.updatedAt?.toMillis?.() || b.createdAt?.toMillis?.() || Date.now();
+        return tB - tA;
+      });
+      setAllSellerApplications(appItems);
+
+      const sellerItems: Seller[] = sellersSnap.docs.map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<Seller, 'id'>),
+      }));
+      setAllSellers(sellerItems);
+
+      const orderItems: Order[] = ordersSnap.docs.map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<Order, 'id'>),
+      }));
+      orderItems.sort((a, b) => {
+        const tA = a.createdAt?.toMillis?.() || 0;
+        const tB = b.createdAt?.toMillis?.() || 0;
+        return tB - tA;
+      });
+      setOrders(orderItems);
+
+      addToast('Admin portal synced with Firestore.', 'success');
+    } catch (error) {
+      const msg = extractReadableErrorMessage(error, 'Failed to sync admin portal with Firestore.');
+      setAdminSyncError(msg);
+      addToast(`Admin sync error: ${msg}`, 'error');
+    }
+  }, [user, isAdminUnlocked, syncAdminGrantForUser, addToast]);
 
   const isSeller = Boolean(sellerRecord && sellerRecord.status === 'Active');
 
@@ -710,6 +808,9 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       if (!user || !user.email) {
         throw new Error('Please sign in with Google to apply as a seller.');
       }
+      if (!user.emailVerified) {
+        throw new Error('Your Google account email must be verified to submit KYC verification.');
+      }
       const fullName = sanitizeText(input.fullName, 120);
       const address = sanitizeText(input.address, 400);
       const phoneNumber = sanitizeText(input.phoneNumber, 30);
@@ -721,20 +822,36 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       if (whatsappNumber.length < 5) throw new Error('WhatsApp contact number is required.');
       if (!input.nationalIdUrl) throw new Error('Government approved national ID upload is required.');
 
+      const appRef = doc(db, 'sellerApplications', user.uid);
+      const payload = {
+        userEmail: sanitizeText(user.email, 160),
+        fullName,
+        address,
+        phoneNumber,
+        whatsappNumber,
+        nationalIdUrl: input.nationalIdUrl.slice(0, FIELD_LIMITS.IMAGE_URL_MAX),
+        status: 'Pending' as const,
+        updatedAt: serverTimestamp(),
+      };
+
       try {
-        const appRef = doc(db, 'sellerApplications', user.uid);
-        await setDoc(appRef, {
-          userId: user.uid,
-          userEmail: sanitizeText(user.email, 160),
-          fullName,
-          address,
-          phoneNumber,
-          whatsappNumber,
-          nationalIdUrl: input.nationalIdUrl.slice(0, FIELD_LIMITS.IMAGE_URL_MAX),
-          status: 'Pending',
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
+        const existingSnap = await getDoc(appRef);
+        if (existingSnap.exists()) {
+          const existingStatus = (existingSnap.data() as { status?: string })?.status;
+          if (existingStatus === 'Banned') {
+            throw new Error('Your seller application has been suspended by the platform administrator.');
+          }
+          if (existingStatus === 'Approved') {
+            throw new Error('Your seller application is already approved.');
+          }
+          await updateDoc(appRef, payload);
+        } else {
+          await setDoc(appRef, {
+            userId: user.uid,
+            ...payload,
+            createdAt: serverTimestamp(),
+          });
+        }
         addToast('Seller application submitted! Status: Under Review.', 'success');
       } catch (error) {
         handleFirestoreError(error, OperationType.WRITE, `sellerApplications/${user.uid}`);
@@ -753,18 +870,28 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
           updatedAt: serverTimestamp(),
         });
 
-        // 2. Create or activate seller record in /sellers/{userId}
-        await setDoc(doc(db, 'sellers', app.userId), {
-          userId: app.userId,
+        // 2. Create or reactivate seller record in /sellers/{userId} while preserving createdAt
+        const sellerRef = doc(db, 'sellers', app.userId);
+        const existingSellerSnap = await getDoc(sellerRef);
+        const sellerPayload = {
           userEmail: app.userEmail,
           fullName: app.fullName,
-          phoneNumber: app.phoneNumber,
-          whatsappNumber: app.whatsappNumber,
-          address: app.address,
-          status: 'Active',
-          createdAt: serverTimestamp(),
+          phoneNumber: app.phoneNumber || '',
+          whatsappNumber: app.whatsappNumber || '',
+          address: app.address || '',
+          status: 'Active' as const,
           updatedAt: serverTimestamp(),
-        });
+        };
+
+        if (existingSellerSnap.exists()) {
+          await updateDoc(sellerRef, sellerPayload);
+        } else {
+          await setDoc(sellerRef, {
+            userId: app.userId,
+            ...sellerPayload,
+            createdAt: serverTimestamp(),
+          });
+        }
 
         addToast(`Seller "${app.fullName}" has been approved!`, 'success');
       } catch (error) {
@@ -798,7 +925,15 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
           status: 'Banned',
           updatedAt: serverTimestamp(),
         });
-        addToast(`Seller banned.`, 'info');
+        const appRef = doc(db, 'sellerApplications', sellerId);
+        const appSnap = await getDoc(appRef);
+        if (appSnap.exists()) {
+          await updateDoc(appRef, {
+            status: 'Banned',
+            updatedAt: serverTimestamp(),
+          });
+        }
+        addToast('Seller banned.', 'info');
       } catch (error) {
         handleFirestoreError(error, OperationType.UPDATE, `sellers/${sellerId}`);
       }
@@ -814,7 +949,15 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
           status: 'Active',
           updatedAt: serverTimestamp(),
         });
-        addToast(`Seller unbanned and restored.`, 'success');
+        const appRef = doc(db, 'sellerApplications', sellerId);
+        const appSnap = await getDoc(appRef);
+        if (appSnap.exists()) {
+          await updateDoc(appRef, {
+            status: 'Approved',
+            updatedAt: serverTimestamp(),
+          });
+        }
+        addToast('Seller unbanned and restored.', 'success');
       } catch (error) {
         handleFirestoreError(error, OperationType.UPDATE, `sellers/${sellerId}`);
       }
@@ -1572,8 +1715,10 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         signOutUser,
         isAdminUnlocked,
         isAdminAuthorized,
+        adminSyncError,
         unlockAdminWithPassword,
         syncAdminGrantForUser,
+        retryAdminSync,
         logoutAdmin,
         siteSettings,
         categories,

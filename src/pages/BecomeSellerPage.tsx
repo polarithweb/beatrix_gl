@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ShieldCheck,
@@ -18,7 +18,7 @@ import {
   MessageCircle,
 } from 'lucide-react';
 import { useMarketplace } from '../context/MarketplaceContext';
-import { compressImageToDataUrl } from '../types';
+import { compressImageToDataUrl, extractReadableErrorMessage } from '../types';
 
 export const BecomeSellerPage: React.FC = () => {
   const {
@@ -40,6 +40,22 @@ export const BecomeSellerPage: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (user?.displayName && !fullName) {
+      setFullName(user.displayName);
+    }
+  }, [user?.displayName, fullName]);
+
+  useEffect(() => {
+    if (sellerApplication && sellerApplication.status === 'Rejected') {
+      setFullName((prev) => prev || sellerApplication.fullName || '');
+      setAddress((prev) => prev || sellerApplication.address || '');
+      setPhoneNumber((prev) => prev || sellerApplication.phoneNumber || '');
+      setWhatsappNumber((prev) => prev || sellerApplication.whatsappNumber || '');
+      setNationalIdUrl((prev) => prev || sellerApplication.nationalIdUrl || '');
+    }
+  }, [sellerApplication]);
+
   const handleIdFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -48,8 +64,7 @@ export const BecomeSellerPage: React.FC = () => {
       const compressedDataUrl = await compressImageToDataUrl(file, 1400, 900, 0.78);
       setNationalIdUrl(compressedDataUrl);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to process ID document';
-      setUploadError(msg);
+      setUploadError(extractReadableErrorMessage(err, 'Failed to process ID document'));
     }
   };
 
@@ -79,8 +94,7 @@ export const BecomeSellerPage: React.FC = () => {
         nationalIdUrl,
       });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Submission failed';
-      setUploadError(msg);
+      setUploadError(extractReadableErrorMessage(err, 'Submission failed. Please try again.'));
     } finally {
       setSubmitting(false);
     }
@@ -239,7 +253,7 @@ export const BecomeSellerPage: React.FC = () => {
   }
 
   // State 3: Banned
-  if (sellerRecord?.status === 'Banned') {
+  if (sellerRecord?.status === 'Banned' || sellerApplication?.status === 'Banned') {
     return (
       <div className="max-w-2xl mx-auto px-4 py-12">
         <div className="black-box-strong rounded-3xl p-8 border border-rose-800 shadow-md text-center text-white">
@@ -320,10 +334,22 @@ export const BecomeSellerPage: React.FC = () => {
               </span>
             </div>
 
+            {sellerApplication?.status === 'Rejected' && (
+              <div className="p-4 rounded-2xl bg-amber-950 border border-amber-700 text-amber-200 text-xs font-semibold flex items-start gap-2.5">
+                <AlertCircle className="w-4 h-4 shrink-0 text-amber-400 mt-0.5" />
+                <div>
+                  <div className="font-bold text-amber-100">Previous Application Rejected</div>
+                  <p className="mt-0.5 text-amber-200/90">
+                    Your previous verification request was not approved. Update your details or upload a clearer government ID image below and resubmit for review.
+                  </p>
+                </div>
+              </div>
+            )}
+
             {uploadError && (
               <div className="p-3.5 rounded-2xl bg-rose-950 border border-rose-800 text-rose-200 text-xs font-bold flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
-                <span>{uploadError}</span>
+                <span className="break-words">{uploadError}</span>
               </div>
             )}
 

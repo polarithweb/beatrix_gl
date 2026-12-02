@@ -10,6 +10,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { useMarketplace } from '../context/MarketplaceContext';
+import { matchesGameQuery } from '../data/gamesCatalogue';
 
 export const GameMarketplacePage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -64,7 +65,8 @@ export const GameMarketplacePage: React.FC = () => {
         return (
           l.title.toLowerCase().includes(q) ||
           l.description.toLowerCase().includes(q) ||
-          l.sellerName.toLowerCase().includes(q)
+          l.sellerName.toLowerCase().includes(q) ||
+          matchesGameQuery({ title: l.gameTitle, slug: l.gameSlug }, q)
         );
       }
       return true;

@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useMarketplace } from '../context/MarketplaceContext';
 import { CURRENCIES, CurrencyCode, DEFAULT_BRAND_LOGO_PATH } from '../types';
+import { scoreGameSearchMatch } from '../data/gamesCatalogue';
 
 export const Navbar: React.FC = () => {
   const {
@@ -31,6 +32,7 @@ export const Navbar: React.FC = () => {
     currency,
     setCurrency,
     orders,
+    sellerOrders,
     wallet,
     formatPrice,
     isSeller,
@@ -125,6 +127,39 @@ export const Navbar: React.FC = () => {
 
             {/* Right: Wallet quick link (if logged in), Sign-In option (Navy Blue), and Hamburger Menu Button */}
             <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+              {/* Direct Seller Portal & Chat Quick Pills in Top Header */}
+              {user && isSeller && (
+                <Link
+                  to="/seller"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-950 hover:bg-emerald-900 border border-emerald-700 text-xs font-extrabold text-emerald-300 transition-all shadow-xs"
+                  title="Open Seller Portal to manage stock, listings, and buyer orders"
+                >
+                  <Store className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <span className="hidden sm:inline">Seller Portal</span>
+                  {sellerOrders.filter((o) => o.status === 'Pending').length > 0 && (
+                    <span className="px-1.5 py-0.2 rounded-full bg-amber-400 text-slate-950 font-mono text-[10px] font-black">
+                      {sellerOrders.filter((o) => o.status === 'Pending').length}
+                    </span>
+                  )}
+                </Link>
+              )}
+
+              {user && (
+                <Link
+                  to="/chat"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-xs font-semibold text-white transition-all shadow-xs"
+                  title="Open Buyer & Seller Chat"
+                >
+                  <MessageCircle className="w-3.5 h-3.5 text-pink-300 shrink-0" />
+                  <span className="hidden lg:inline">Chat</span>
+                  {conversations.length > 0 && (
+                    <span className="px-1.5 py-0.2 rounded-full bg-pink-400 text-slate-950 font-mono text-[10px] font-black">
+                      {conversations.length}
+                    </span>
+                  )}
+                </Link>
+              )}
+
               {/* Wallet Quick Pill */}
               {user && (
                 <Link
@@ -147,10 +182,14 @@ export const Navbar: React.FC = () => {
                       {user.displayName || user.email?.split('@')[0]}
                     </span>
                     {isSeller && (
-                      <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-extrabold rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700">
+                      <Link
+                        to="/seller"
+                        className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-extrabold rounded-full bg-emerald-950 hover:bg-emerald-900 text-emerald-300 border border-emerald-700 transition-colors"
+                        title="Go to Seller Portal"
+                      >
                         <ShieldCheck className="w-3 h-3 text-emerald-400" />
                         Seller
-                      </span>
+                      </Link>
                     )}
                   </div>
                   <button
@@ -367,8 +406,11 @@ export const Navbar: React.FC = () => {
                     const allSearchable = Array.from(combinedMap.values());
                     const matching = q
                       ? allSearchable
-                          .filter((g) => g.title.toLowerCase().includes(q))
+                          .map((game) => ({ game, score: scoreGameSearchMatch(game, q) }))
+                          .filter((entry) => entry.score > 0)
+                          .sort((a, b) => b.score - a.score || a.game.title.localeCompare(b.game.title))
                           .slice(0, 15)
+                          .map((entry) => entry.game)
                       : allSearchable.slice(0, 10);
 
                     return matching.map((g) => {
