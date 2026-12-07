@@ -817,6 +817,62 @@
         "text",
         "createdAt"
       ]
+    },
+    "AdminNotification": {
+      "title": "AdminNotification",
+      "description": "Broadcast or user-targeted notification sent by an administrator from the Admin Panel.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Short notification headline.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "message": {
+          "type": "string",
+          "description": "Notification body message.",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "targetType": {
+          "type": "string",
+          "description": "Whether notification is broadcast to all users or directed to a single user.",
+          "enum": ["all", "user"]
+        },
+        "targetUid": {
+          "type": "string",
+          "description": "Target Firebase Auth UID when targetType is 'user', or empty string for broadcast.",
+          "maxLength": 128
+        },
+        "senderUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the administrator who sent the notification.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderName": {
+          "type": "string",
+          "description": "Display name of the sending administrator.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp."
+        }
+      },
+      "required": [
+        "title",
+        "message",
+        "targetType",
+        "targetUid",
+        "senderUid",
+        "senderName",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -867,6 +923,10 @@
     "/conversations/{conversationId}/messages/{messageId}": {
       "schema": { "$ref": "#/entities/ChatMessage" },
       "description": "Real-time chat messages inside a buyer-seller conversation."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/AdminNotification" },
+      "description": "Admin broadcast and user-targeted notifications surfaced in the title bar."
     }
   }
 }

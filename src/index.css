@@ -2,26 +2,35 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-poppins: 'Poppins', system-ui, -apple-system, sans-serif;
-  --font-brand: 'Berkshire Swash', 'Playfair Display', Georgia, serif;
-  --font-script: 'Dancing Script', 'Cormorant Garamond', cursive;
-  --font-vintage: 'Fraunces', 'Playfair Display', Georgia, serif;
-  --font-display: 'Playfair Display', Georgia, 'Times New Roman', serif;
-  --font-editorial: 'Cormorant Garamond', 'Lora', Georgia, serif;
-  --font-sans: 'Lora', Georgia, 'Times New Roman', serif;
-  --font-mono: 'JetBrains Mono', monospace;
+  --font-poppins: 'Poppins', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-brand: 'Poppins', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-script: 'Poppins', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-vintage: 'Poppins', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-display: 'Poppins', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-editorial: 'Poppins', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-sans: 'Poppins', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-serif: 'Poppins', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'Poppins', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-weight-light: 300;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 500;
+  --font-weight-bold: 600;
+  --font-weight-extrabold: 600;
+  --font-weight-black: 600;
 }
 
 @layer base {
   :root {
-    --font-poppins: 'Poppins', system-ui, -apple-system, sans-serif;
-    --font-brand: 'Berkshire Swash', 'Playfair Display', Georgia, serif;
-    --font-script: 'Dancing Script', 'Cormorant Garamond', cursive;
-    --font-vintage: 'Fraunces', 'Playfair Display', Georgia, serif;
-    --font-display: 'Playfair Display', Georgia, 'Times New Roman', serif;
-    --font-editorial: 'Cormorant Garamond', 'Lora', Georgia, serif;
-    --font-sans: 'Lora', Georgia, 'Times New Roman', serif;
-    --font-mono: 'JetBrains Mono', monospace;
+    --font-poppins: 'Poppins', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-brand: 'Poppins', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-script: 'Poppins', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-vintage: 'Poppins', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-display: 'Poppins', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-editorial: 'Poppins', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-sans: 'Poppins', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-serif: 'Poppins', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-mono: 'Poppins', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   }
 
   *, *::before, *::after {
@@ -29,15 +38,16 @@
   }
 
   html {
+    font-family: var(--font-poppins);
     max-width: 100%;
     overflow-x: hidden;
   }
 
   body {
-    font-family: var(--font-sans);
-    background: linear-gradient(135deg, #FFE8F5 0%, #FFB8F0 38%, #A5D8FF 75%, #84E4FF 100%);
-    color: #0F172A; /* Deep dark slate for maximum crisp readability */
-    letter-spacing: 0.01em;
+    font-family: var(--font-poppins);
+    background: linear-gradient(135deg, #09090B 0%, #17090C 52%, #2B090F 100%);
+    color: #0F172A;
+    letter-spacing: 0;
     max-width: 100%;
     overflow-x: hidden;
     position: relative;
@@ -46,37 +56,42 @@
   }
 
   button, input, select, textarea {
-    font-family: inherit;
+    font-family: var(--font-poppins);
   }
 
-  h1, h2, h3, h4, .font-display {
-    font-family: var(--font-display);
-    letter-spacing: -0.01em;
+  h1, h2, h3, h4, h5, h6, .font-display, .font-vintage, .font-editorial, .font-brand, .font-script {
+    font-family: var(--font-poppins);
+    font-weight: 500;
+    letter-spacing: -0.015em;
     text-wrap: balance;
-    color: #0F172A;
+    color: #090D16;
+  }
+
+  .frosted-storefront :is(h1, h2, h3, h4, h5, h6, .font-display, .font-vintage, .font-editorial, .font-brand, .font-script) {
+    color: #FFFFFF;
   }
 
   .font-mono, .tabular-nums {
-    font-family: var(--font-mono);
+    font-family: var(--font-poppins);
     font-variant-numeric: tabular-nums;
   }
 }
 
 /* High-Contrast Frosted Glass Cards */
 .frosted-glass {
-  background: rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(226, 232, 240, 0.9);
-  box-shadow: 0 10px 25px rgba(15, 23, 42, 0.05), 0 2px 8px rgba(244, 114, 182, 0.08);
+  background: rgba(255, 255, 255, 0.74);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
 .frosted-glass-strong {
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(226, 232, 240, 0.95);
-  box-shadow: 0 14px 35px rgba(15, 23, 42, 0.08), 0 4px 12px rgba(244, 114, 182, 0.1);
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 16px 38px rgba(15, 23, 42, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.92);
 }
 
 /* High-Contrast Neomorphic Soft-Extrusion and Inputs */
@@ -105,78 +120,190 @@
   border: 1px solid #E2E8F0;
 }
 
-/* Storefront Black Boxes with High-Contrast White Typography */
+/* Hardtekk Carbon-Obsidian Boxes & Cyber-Industrial Inputs */
 @layer components {
   .black-box {
-    background: rgba(0, 0, 0, 0.94);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    border: 1px solid #262626;
-    color: #FFFFFF;
-    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.38), 0 2px 10px rgba(244, 114, 182, 0.08);
+    position: relative;
+    background:
+      linear-gradient(145deg, rgba(220, 38, 38, 0.09) 0%, transparent 46%, rgba(220, 38, 38, 0.13) 100%),
+      repeating-linear-gradient(
+        -45deg,
+        rgba(255, 255, 255, 0.02) 0px,
+        rgba(255, 255, 255, 0.02) 1px,
+        transparent 1px,
+        transparent 8px
+      ),
+      rgba(10, 10, 14, 0.92);
+    backdrop-filter: blur(18px) saturate(155%);
+    -webkit-backdrop-filter: blur(18px) saturate(155%);
+    border: 1px solid rgba(239, 68, 68, 0.34);
+    color: #F8FAFC;
+    box-shadow:
+      0 14px 36px rgba(0, 0, 0, 0.62),
+      0 0 20px rgba(220, 38, 38, 0.12),
+      inset 0 1px 0 rgba(255, 255, 255, 0.12),
+      inset 0 -1px 0 rgba(239, 68, 68, 0.28);
   }
 
   .black-box-strong {
-    background: #000000;
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    border: 1px solid #333333;
+    position: relative;
+    background:
+      linear-gradient(135deg, rgba(220, 38, 38, 0.14) 0%, transparent 42%, rgba(185, 28, 28, 0.17) 100%),
+      repeating-linear-gradient(
+        -45deg,
+        rgba(255, 255, 255, 0.024) 0px,
+        rgba(255, 255, 255, 0.024) 1px,
+        transparent 1px,
+        transparent 8px
+      ),
+      rgba(7, 7, 11, 0.95);
+    backdrop-filter: blur(22px) saturate(165%);
+    -webkit-backdrop-filter: blur(22px) saturate(165%);
+    border: 1px solid rgba(239, 68, 68, 0.5);
     color: #FFFFFF;
-    box-shadow: 0 16px 38px rgba(0, 0, 0, 0.48), 0 4px 14px rgba(244, 114, 182, 0.12);
+    box-shadow:
+      0 20px 48px rgba(0, 0, 0, 0.74),
+      0 0 26px rgba(220, 38, 38, 0.18),
+      inset 0 1px 0 rgba(255, 255, 255, 0.16),
+      inset 0 -1px 0 rgba(239, 68, 68, 0.42);
   }
 
   .black-subbox {
-    background: #0D0D0D;
-    border: 1px solid #262626;
-    color: #FFFFFF;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+    background:
+      linear-gradient(180deg, rgba(22, 22, 29, 0.92) 0%, rgba(10, 10, 15, 0.96) 100%);
+    backdrop-filter: blur(12px) saturate(140%);
+    -webkit-backdrop-filter: blur(12px) saturate(140%);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #F1F5F9;
+    box-shadow:
+      0 6px 18px rgba(0, 0, 0, 0.42),
+      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
   }
 
   .black-subbox:hover {
-    border-color: #525252;
+    background:
+      linear-gradient(180deg, rgba(42, 12, 18, 0.94) 0%, rgba(16, 8, 11, 0.98) 100%);
+    border-color: rgba(239, 68, 68, 0.68);
+    color: #FFFFFF;
+    box-shadow:
+      0 8px 22px rgba(0, 0, 0, 0.54),
+      0 0 14px rgba(239, 68, 68, 0.24);
   }
 
   .black-input {
-    background: #121212;
-    border: 1.5px solid #3F3F46;
+    background:
+      linear-gradient(180deg, rgba(7, 7, 11, 0.96) 0%, rgba(15, 10, 13, 0.96) 100%);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-bottom: 2px solid rgba(239, 68, 68, 0.62);
     color: #FFFFFF;
     color-scheme: dark;
-    box-shadow: inset 2px 2px 6px rgba(0, 0, 0, 0.75);
+    box-shadow:
+      inset 0 2px 8px rgba(0, 0, 0, 0.65),
+      0 6px 20px rgba(0, 0, 0, 0.45);
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+  }
+
+  .black-input::placeholder {
+    color: #9CA3AF;
+  }
+
+  .black-input:focus {
+    border-color: rgba(239, 68, 68, 0.85);
+    border-bottom-color: #EF4444;
+    box-shadow:
+      inset 0 2px 8px rgba(0, 0, 0, 0.7),
+      0 0 22px rgba(239, 68, 68, 0.34);
   }
 
   .black-circle {
     border-radius: 9999px;
-    background: linear-gradient(145deg, #171717, #050505);
-    border: 1px solid #333333;
+    background: linear-gradient(145deg, rgba(24, 24, 32, 0.95), rgba(10, 10, 14, 0.98));
+    border: 1px solid rgba(239, 68, 68, 0.45);
     color: #FFFFFF;
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
   }
+
+  .gaming-vibe-card {
+    position: relative;
+    overflow: hidden;
+    background:
+      linear-gradient(135deg, rgba(220, 38, 38, 0.16) 0%, transparent 48%, rgba(239, 68, 68, 0.2) 100%),
+      linear-gradient(180deg, rgba(16, 16, 22, 0.94) 0%, rgba(7, 7, 11, 0.97) 100%);
+    backdrop-filter: blur(14px) saturate(160%);
+    -webkit-backdrop-filter: blur(14px) saturate(160%);
+    border: 1px solid rgba(239, 68, 68, 0.45);
+    color: #FFFFFF;
+    box-shadow:
+      0 10px 26px rgba(0, 0, 0, 0.55),
+      0 0 18px rgba(220, 38, 38, 0.2),
+      inset 0 1px 0 rgba(255, 255, 255, 0.14),
+      inset 0 -1px 0 rgba(239, 68, 68, 0.35);
+    transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+  }
+
+  .gaming-vibe-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.025) 0px,
+      rgba(255, 255, 255, 0.025) 1px,
+      transparent 1px,
+      transparent 7px
+    );
+    pointer-events: none;
+  }
+
+  .gaming-vibe-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(248, 113, 113, 0.85);
+    box-shadow:
+      0 14px 32px rgba(0, 0, 0, 0.68),
+      0 0 24px rgba(239, 68, 68, 0.45),
+      inset 0 1px 0 rgba(255, 255, 255, 0.24),
+      inset 0 -1px 0 rgba(248, 113, 113, 0.65);
+  }
+
+  .gaming-vibe-card h3 {
+    color: #FFFFFF;
+  }
+}
+
+/* White Headline Drop-Shadow Helper for Text Sitting Over Silk Background */
+.text-on-silk-white {
+  color: #FFFFFF;
+  text-shadow: 0 2px 14px rgba(15, 23, 42, 0.72), 0 1px 4px rgba(0, 0, 0, 0.6);
 }
 
 /* =========================================================================
-   Navy Blue & Light Pink Button System
+   Hardtekk Crimson & Obsidian Steel Button System
    ========================================================================= */
 
-/* Primary Action Button: Deep Navy Blue with Light Pink Border & Ambient Glow */
+/* Primary Action Button: Crimson Armor with Crisp White Typography */
 .btn-navy {
-  background: linear-gradient(135deg, #0A1128 0%, #101E3D 60%, #1E293B 100%) !important;
+  background: linear-gradient(135deg, #991B1B 0%, #DC2626 55%, #7F1D1D 100%) !important;
   color: #FFFFFF !important;
-  font-weight: 700;
-  border: 1.5px solid #FBCFE8 !important; /* Crisp light-pink accent border */
-  box-shadow: 0 4px 14px rgba(10, 17, 40, 0.28), 0 0 10px rgba(244, 114, 182, 0.24);
+  font-weight: 500;
+  border: 1px solid rgba(252, 165, 165, 0.52) !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5), 0 0 14px rgba(220, 38, 38, 0.28);
   transition: all 0.2s ease-in-out;
 }
 
 .btn-navy:hover {
-  background: linear-gradient(135deg, #101E3D 0%, #1E293B 55%, #2D1B36 100%) !important;
-  border-color: #F472B6 !important; /* Vibrant light-pink border on hover */
+  background: linear-gradient(135deg, #B91C1C 0%, #EF4444 55%, #991B1B 100%) !important;
+  border-color: #FECACA !important;
+  color: #FFFFFF !important;
   transform: translateY(-1px);
-  box-shadow: 0 6px 20px rgba(10, 17, 40, 0.35), 0 0 16px rgba(244, 114, 182, 0.42);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.6), 0 0 22px rgba(239, 68, 68, 0.45);
 }
 
 .btn-navy:active {
   transform: translateY(0);
-  box-shadow: 0 2px 8px rgba(10, 17, 40, 0.25);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
 }
 
 .btn-navy:disabled {
@@ -185,56 +312,166 @@
   transform: none;
 }
 
-/* Secondary Action Button: Light Pink Surface with Navy Blue Border & Typography */
+/* Secondary Action Button: Dark Carbon Surface with Steel-Crimson Rim */
 .btn-navy-outline {
-  background: linear-gradient(135deg, #FFF0F5 0%, #FCE7F3 100%) !important;
-  color: #0F172A !important;
-  border: 1.5px solid #0F172A !important;
-  font-weight: 700;
-  box-shadow: 0 3px 10px rgba(244, 114, 182, 0.2);
+  background: rgba(12, 12, 17, 0.92) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #FFFFFF !important;
+  border: 1px solid rgba(255, 255, 255, 0.26) !important;
+  font-weight: 500;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
   transition: all 0.2s ease-in-out;
 }
 
 .btn-navy-outline:hover {
-  background: linear-gradient(135deg, #0A1128 0%, #101E3D 100%) !important;
-  color: #FFF0F5 !important;
-  border-color: #F472B6 !important;
+  background: linear-gradient(135deg, #7F1D1D 0%, #B91C1C 100%) !important;
+  color: #FFFFFF !important;
+  border-color: rgba(248, 113, 113, 0.85) !important;
   transform: translateY(-1px);
-  box-shadow: 0 6px 18px rgba(10, 17, 40, 0.3), 0 0 14px rgba(244, 114, 182, 0.35);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), 0 0 16px rgba(239, 68, 68, 0.32);
 }
 
-/* Light Pink Tinted Button / Pill */
+/* Accent Action Button: Deep Crimson-Obsidian Utility Action */
 .btn-pink {
-  background: linear-gradient(135deg, #FFF0F5 0%, #FCE4EC 100%) !important;
-  color: #0F172A !important;
-  font-weight: 700;
-  border: 1.5px solid #F472B6 !important;
-  box-shadow: 0 3px 10px rgba(244, 114, 182, 0.25);
+  background: linear-gradient(135deg, rgba(45, 10, 16, 0.94) 0%, rgba(22, 8, 12, 0.96) 100%) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #FFFFFF !important;
+  font-weight: 500;
+  border: 1px solid rgba(239, 68, 68, 0.55) !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), 0 0 12px rgba(220, 38, 38, 0.2);
   transition: all 0.2s ease-in-out;
 }
 
 .btn-pink:hover {
-  background: linear-gradient(135deg, #FCE4EC 0%, #F8BBD0 100%) !important;
-  border-color: #0F172A !important;
+  background: linear-gradient(135deg, #991B1B 0%, #450A0A 100%) !important;
+  border-color: #F87171 !important;
+  color: #FFFFFF !important;
   transform: translateY(-1px);
-  box-shadow: 0 5px 16px rgba(244, 114, 182, 0.38);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), 0 0 18px rgba(239, 68, 68, 0.36);
 }
 
-/* Smooth pastel/slate scrollbar */
+/* Smooth dark hardtekk scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #FFF0F5;
+  background: rgba(10, 10, 14, 0.92);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #CBD5E1;
+  background: rgba(239, 68, 68, 0.45);
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #94A3B8;
+  background: rgba(239, 68, 68, 0.8);
 }
+
+/* =========================================================================
+   Hardtekk Gaming Typography, Floating Title & First-Visit Rush Intro
+   ========================================================================= */
+.font-hardtekk {
+  font-family: 'Orbitron', var(--font-poppins), sans-serif;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  font-style: italic;
+}
+
+@keyframes hardtekk-float {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0);
+  }
+  50% {
+    transform: translate3d(0, -5px, 0);
+  }
+}
+
+.animate-hardtekk-float {
+  animation: hardtekk-float 3.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+
+@keyframes hardtekk-rush-veil {
+  0% {
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  78% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes hardtekk-rush-text {
+  0% {
+    opacity: 0;
+    transform: translate3d(-115vw, 0, 0) skewX(-20deg) scale(1.06);
+  }
+  24% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) skewX(-8deg) scale(1);
+  }
+  74% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) skewX(-8deg) scale(1.015);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(118vw, 0, 0) skewX(-24deg) scale(1.08);
+  }
+}
+
+@keyframes hardtekk-light-tail {
+  0% {
+    opacity: 0;
+    transform: translate3d(-120vw, 0, 0) scaleX(0.75);
+  }
+  18% {
+    opacity: 0.95;
+    transform: translate3d(-15vw, 0, 0) scaleX(1.15);
+  }
+  75% {
+    opacity: 0.85;
+    transform: translate3d(35vw, 0, 0) scaleX(1.3);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(135vw, 0, 0) scaleX(1.45);
+  }
+}
+
+.animate-hardtekk-rush-veil {
+  animation: hardtekk-rush-veil 1100ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: opacity;
+}
+
+.animate-hardtekk-rush-text {
+  animation: hardtekk-rush-text 1100ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.animate-hardtekk-light-tail {
+  animation: hardtekk-light-tail var(--tail-duration, 920ms) cubic-bezier(0.2, 0.85, 0.35, 1) var(--tail-delay, 0ms) forwards;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-hardtekk-float {
+    animation: none !important;
+  }
+  .animate-hardtekk-rush-veil,
+  .animate-hardtekk-rush-text,
+  .animate-hardtekk-light-tail {
+    animation: none !important;
+  }
+}
+

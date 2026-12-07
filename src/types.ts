@@ -186,6 +186,19 @@ export interface ChatMessage {
   createdAt?: Timestamp | null;
 }
 
+export type NotificationTargetType = 'all' | 'user';
+
+export interface MarketplaceNotification {
+  id: string;
+  title: string;
+  message: string;
+  targetType: NotificationTargetType;
+  targetUid: string;
+  senderUid: string;
+  senderName: string;
+  createdAt?: Timestamp | null;
+}
+
 // Blueprint-synchronized validation constants
 export const FIELD_LIMITS = {
   SITE_NAME_MAX: 80,
@@ -205,11 +218,15 @@ export const FIELD_LIMITS = {
   ORDER_INSTRUCTIONS_MAX: 500,
   CHAT_MESSAGE_MAX: 1000,
   CONVERSATION_PREVIEW_MAX: 500,
+  NOTIFICATION_TITLE_MAX: 120,
+  NOTIFICATION_MESSAGE_MAX: 600,
+  NOTIFICATION_SENDER_MAX: 80,
   MAX_ARRAY_ITEMS: 10,
 } as const;
 
 export const ADMIN_GRANT_TOKEN = 'POLARITH_ADMIN_8825_GRANT';
 export const ADMIN_SESSION_STORAGE_KEY = 'beatrix_admin_unlocked_v1';
+export const NOTIFICATIONS_READ_AT_STORAGE_KEY = 'beatrix_notifications_read_at_v1';
 
 /**
  * Strips raw HTML tags and trims text to prevent XSS and enforce maxLength.

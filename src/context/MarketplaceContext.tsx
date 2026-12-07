@@ -16,8 +16,11 @@ import {
   serverTimestamp,
   query,
   where,
+  limit,
   getDoc,
   getDocs,
+  writeBatch,
+  runTransaction,
 } from 'firebase/firestore';
 import {
   auth,
@@ -38,11 +41,14 @@ import {
   FIELD_LIMITS,
   ADMIN_GRANT_TOKEN,
   ADMIN_SESSION_STORAGE_KEY,
+  NOTIFICATIONS_READ_AT_STORAGE_KEY,
   SellerApplication,
   Seller,
   Wallet,
   WalletTransaction,
   Conversation,
+  MarketplaceNotification,
+  NotificationTargetType,
   MIN_WITHDRAWAL_INR,
   getMinWithdrawalInCurrency,
   sanitizeText,
@@ -141,6 +147,19 @@ interface MarketplaceContextValue {
   }) => Promise<string>;
   sendChatMessage: (conversation: Conversation, text: string) => Promise<void>;
 
+  // Notifications
+  notifications: MarketplaceNotification[];
+  adminNotifications: MarketplaceNotification[];
+  unreadNotificationCount: number;
+  markNotificationsRead: () => void;
+  sendNotification: (input: {
+    title: string;
+    message: string;
+    targetType: NotificationTargetType;
+    targetUid?: string;
+  }) => Promise<void>;
+  deleteNotification: (notificationId: string) => Promise<void>;
+
   // Toasts
   toasts: ToastMessage[];
   addToast: (message: string, type?: 'success' | 'error' | 'info') => void;
@@ -199,6 +218,18 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const [walletTransactions, setWalletTransactions] = useState<WalletTransaction[]>([]);
   const [sellerOrders, setSellerOrders] = useState<Order[]>([]);
   const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [broadcastNotifications, setBroadcastNotifications] = useState<MarketplaceNotification[]>([]);
+  const [userNotifications, setUserNotifications] = useState<MarketplaceNotification[]>([]);
+  const [adminNotifications, setAdminNotifications] = useState<MarketplaceNotification[]>([]);
+  const [lastNotificationsReadAt, setLastNotificationsReadAt] = useState<number>(() => {
+    try {
+      const stored = localStorage.getItem(NOTIFICATIONS_READ_AT_STORAGE_KEY);
+      const parsed = stored ? Number(stored) : 0;
+      return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+    } catch {
+      return 0;
+    }
+  });
 
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [categoriesLoaded, setCategoriesLoaded] = useState(false);
@@ -232,6 +263,10 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   // Sync admin grant document in Firestore if user has unlocked the password gate
   const syncAdminGrantForUser = useCallback(async (currentUser: User) => {
     if (!currentUser.email) return;
+    if (!currentUser.emailVerified) {
+      setAdminSyncError('Your Google account email must be verified before accessing Admin Portal data.');
+      return;
+    }
     if (currentUser.email.toLowerCase() === 'priyam.dgp13@gmail.com') {
       setHasAdminGrantDoc(true);
       setAdminSyncError(null);
@@ -311,10 +346,15 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       setAdminSyncError(null);
       setSellerRecord(null);
       setSellerApplication(null);
+      setAllSellers([]);
+      setAllSellerApplications([]);
       setWallet(null);
       setWalletTransactions([]);
+      setOrders([]);
       setSellerOrders([]);
       setConversations([]);
+      setUserNotifications([]);
+      setAdminNotifications([]);
       addToast('Signed out successfully.', 'info');
     } catch (error: unknown) {
       const msg = error instanceof Error ? error.message : 'Failed to sign out';
@@ -379,7 +419,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       }
     );
 
-    const categoriesRef = collection(db, 'categories');
+    const categoriesRef = query(collection(db, 'categories'), limit(100));
     const unsubCategories = onSnapshot(
       categoriesRef,
       (snap) => {
@@ -397,7 +437,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       }
     );
 
-    const gamesRef = collection(db, 'games');
+    const gamesRef = query(collection(db, 'games'), limit(300));
     const unsubGames = onSnapshot(
       gamesRef,
       (snap) => {
@@ -415,7 +455,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       }
     );
 
-    const listingsRef = collection(db, 'listings');
+    const listingsRef = query(collection(db, 'listings'), limit(300));
     const unsubListings = onSnapshot(
       listingsRef,
       (snap) => {
@@ -437,19 +477,23 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       }
     );
 
-    // All active sellers (Public list for verification badges)
-    const sellersRef = collection(db, 'sellers');
-    const unsubSellers = onSnapshot(
-      sellersRef,
+    // Public broadcast notifications (targetType === 'all')
+    const broadcastNotifsQuery = query(
+      collection(db, 'notifications'),
+      where('targetType', '==', 'all'),
+      limit(50)
+    );
+    const unsubBroadcastNotifs = onSnapshot(
+      broadcastNotifsQuery,
       (snap) => {
-        const items: Seller[] = snap.docs.map((d) => ({
+        const items: MarketplaceNotification[] = snap.docs.map((d) => ({
           id: d.id,
-          ...(d.data() as Omit<Seller, 'id'>),
+          ...(d.data() as Omit<MarketplaceNotification, 'id'>),
         }));
-        setAllSellers(items);
+        setBroadcastNotifications(items);
       },
       (error) => {
-        handleFirestoreError(error, OperationType.LIST, 'sellers');
+        handleFirestoreError(error, OperationType.LIST, 'notifications');
       }
     );
 
@@ -458,7 +502,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       unsubCategories();
       unsubGames();
       unsubListings();
-      unsubSellers();
+      unsubBroadcastNotifs();
     };
   }, []);
 
@@ -472,6 +516,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       setOrders([]);
       setSellerOrders([]);
       setConversations([]);
+      setUserNotifications([]);
       return;
     }
 
@@ -507,28 +552,15 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       }
     );
 
-    // 3. User Wallet
+    // 3. User Wallet (Read-only listener — zero writes inside onSnapshot)
     const walletDocRef = doc(db, 'wallets', user.uid);
     const unsubWallet = onSnapshot(
       walletDocRef,
-      async (snap) => {
+      (snap) => {
         if (snap.exists()) {
           setWallet(snap.data() as Wallet);
         } else {
-          // Initialize zero balance wallet on first lookup
-          try {
-            const initialWallet: Wallet = {
-              userId: user.uid,
-              balanceInr: 0,
-            };
-            await setDoc(walletDocRef, {
-              ...initialWallet,
-              updatedAt: serverTimestamp(),
-            });
-            setWallet(initialWallet);
-          } catch {
-            setWallet({ userId: user.uid, balanceInr: 0 });
-          }
+          setWallet({ userId: user.uid, balanceInr: 0 });
         }
       },
       (error) => {
@@ -536,10 +568,11 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       }
     );
 
-    // 4. User Wallet Transactions
+    // 4. User Wallet Transactions (bounded)
     const txQuery = query(
       collection(db, 'walletTransactions'),
-      where('userId', '==', user.uid)
+      where('userId', '==', user.uid),
+      limit(150)
     );
     const unsubTx = onSnapshot(
       txQuery,
@@ -560,11 +593,11 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       }
     );
 
-    // 5. Orders Subscription (User's own orders)
+    // 5. Orders Subscription (Admin sees all platform orders; Buyer sees own orders)
     const ordersRef = collection(db, 'orders');
     const ordersQuery = isAdminAuthorized
-      ? ordersRef
-      : query(ordersRef, where('buyerUid', '==', user.uid));
+      ? query(ordersRef, limit(200))
+      : query(ordersRef, where('buyerUid', '==', user.uid), limit(200));
 
     const unsubOrders = onSnapshot(
       ordersQuery,
@@ -611,7 +644,8 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
     const buyerConvsQuery = query(
       collection(db, 'conversations'),
-      where('buyerUid', '==', user.uid)
+      where('buyerUid', '==', user.uid),
+      limit(100)
     );
     const unsubBuyerConvs = onSnapshot(
       buyerConvsQuery,
@@ -629,7 +663,8 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
     const sellerConvsQuery = query(
       collection(db, 'conversations'),
-      where('sellerUid', '==', user.uid)
+      where('sellerUid', '==', user.uid),
+      limit(100)
     );
     const unsubSellerConvs = onSnapshot(
       sellerConvsQuery,
@@ -645,6 +680,26 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       }
     );
 
+    // 7. User-targeted notifications (targetUid === user.uid)
+    const userNotifsQuery = query(
+      collection(db, 'notifications'),
+      where('targetUid', '==', user.uid),
+      limit(50)
+    );
+    const unsubUserNotifs = onSnapshot(
+      userNotifsQuery,
+      (snap) => {
+        const items: MarketplaceNotification[] = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<MarketplaceNotification, 'id'>),
+        }));
+        setUserNotifications(items);
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, 'notifications');
+      }
+    );
+
     return () => {
       unsubSellerDoc();
       unsubAppDoc();
@@ -653,6 +708,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       unsubOrders();
       unsubBuyerConvs();
       unsubSellerConvs();
+      unsubUserNotifs();
     };
   }, [authReady, user, isAdminAuthorized]);
 
@@ -665,7 +721,8 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
     const sellerOrdersQuery = query(
       collection(db, 'orders'),
-      where('sellerUid', '==', user.uid)
+      where('sellerUid', '==', user.uid),
+      limit(200)
     );
     const unsubSellerOrders = onSnapshot(
       sellerOrdersQuery,
@@ -688,15 +745,16 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     return () => unsubSellerOrders();
   }, [authReady, user, sellerRecord]);
 
-  // Admin-scoped listener: All Seller Applications
+  // Admin-scoped listeners: All Seller Applications & Verified Sellers Directory (PII Isolated)
   useEffect(() => {
     if (!isAdminAuthorized) {
       setAllSellerApplications([]);
+      setAllSellers([]);
       return;
     }
-    const appsRef = collection(db, 'sellerApplications');
+    const appsQuery = query(collection(db, 'sellerApplications'), limit(200));
     const unsubApps = onSnapshot(
-      appsRef,
+      appsQuery,
       (snap) => {
         const items: SellerApplication[] = snap.docs.map((d) => ({
           id: d.id,
@@ -723,8 +781,66 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         }
       }
     );
-    return () => unsubApps();
+
+    const sellersQuery = query(collection(db, 'sellers'), limit(200));
+    const unsubSellers = onSnapshot(
+      sellersQuery,
+      (snap) => {
+        const items: Seller[] = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<Seller, 'id'>),
+        }));
+        items.sort((a, b) => {
+          const tA = a.updatedAt?.toMillis?.() || a.createdAt?.toMillis?.() || 0;
+          const tB = b.updatedAt?.toMillis?.() || b.createdAt?.toMillis?.() || 0;
+          return tB - tA;
+        });
+        setAllSellers(items);
+      },
+      (error) => {
+        try {
+          handleFirestoreError(error, OperationType.LIST, 'sellers');
+        } catch (err) {
+          const msg = extractReadableErrorMessage(err, 'Failed to load verified sellers from Firestore.');
+          setAdminSyncError(msg);
+          addToast(`Admin sync error: ${msg}`, 'error');
+        }
+      }
+    );
+
+    return () => {
+      unsubApps();
+      unsubSellers();
+    };
   }, [isAdminAuthorized, addToast]);
+
+  // Admin-scoped listener: All Notifications
+  useEffect(() => {
+    if (!isAdminAuthorized) {
+      setAdminNotifications([]);
+      return;
+    }
+    const adminNotifsQuery = query(collection(db, 'notifications'), limit(100));
+    const unsubAdminNotifs = onSnapshot(
+      adminNotifsQuery,
+      (snap) => {
+        const items: MarketplaceNotification[] = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<MarketplaceNotification, 'id'>),
+        }));
+        items.sort((a, b) => {
+          const tA = a.createdAt?.toMillis?.() || 0;
+          const tB = b.createdAt?.toMillis?.() || 0;
+          return tB - tA;
+        });
+        setAdminNotifications(items);
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, 'notifications');
+      }
+    );
+    return () => unsubAdminNotifs();
+  }, [isAdminAuthorized]);
 
   const retryAdminSync = useCallback(async () => {
     if (!user) {
@@ -739,10 +855,11 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       setAdminSyncError(null);
       await syncAdminGrantForUser(user);
 
-      const [appsSnap, sellersSnap, ordersSnap] = await Promise.all([
-        getDocs(collection(db, 'sellerApplications')),
-        getDocs(collection(db, 'sellers')),
-        getDocs(collection(db, 'orders')),
+      const [appsSnap, sellersSnap, ordersSnap, notifsSnap] = await Promise.all([
+        getDocs(query(collection(db, 'sellerApplications'), limit(200))),
+        getDocs(query(collection(db, 'sellers'), limit(200))),
+        getDocs(query(collection(db, 'orders'), limit(200))),
+        getDocs(query(collection(db, 'notifications'), limit(100))),
       ]);
 
       const appItems: SellerApplication[] = appsSnap.docs.map((d) => ({
@@ -772,6 +889,17 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         return tB - tA;
       });
       setOrders(orderItems);
+
+      const notifItems: MarketplaceNotification[] = notifsSnap.docs.map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<MarketplaceNotification, 'id'>),
+      }));
+      notifItems.sort((a, b) => {
+        const tA = a.createdAt?.toMillis?.() || 0;
+        const tB = b.createdAt?.toMillis?.() || 0;
+        return tB - tA;
+      });
+      setAdminNotifications(notifItems);
 
       addToast('Admin portal synced with Firestore.', 'success');
     } catch (error) {
@@ -860,45 +988,78 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     [user, addToast]
   );
 
+  const notifyUserSilently = useCallback(
+    async (targetUid: string, title: string, message: string) => {
+      if (!isAdminAuthorized || !user || !user.emailVerified) return;
+      const cleanTarget = sanitizeText(targetUid, 128).replace(/[^a-zA-Z0-9_-]/g, '');
+      if (!cleanTarget) return;
+      try {
+        await addDoc(collection(db, 'notifications'), {
+          title: sanitizeText(title, FIELD_LIMITS.NOTIFICATION_TITLE_MAX),
+          message: sanitizeText(message, FIELD_LIMITS.NOTIFICATION_MESSAGE_MAX),
+          targetType: 'user',
+          targetUid: cleanTarget,
+          senderUid: user.uid,
+          senderName:
+            sanitizeText(
+              user.displayName || user.email?.split('@')[0] || 'Admin',
+              FIELD_LIMITS.NOTIFICATION_SENDER_MAX
+            ) || 'Admin',
+          createdAt: serverTimestamp(),
+        });
+      } catch {
+        // Non-blocking notification delivery
+      }
+    },
+    [isAdminAuthorized, user]
+  );
+
   const approveSellerApplication = useCallback(
     async (app: SellerApplication) => {
       if (!isAdminAuthorized) throw new Error('Admin privileges required.');
       try {
-        // 1. Update application status
-        await updateDoc(doc(db, 'sellerApplications', app.id), {
-          status: 'Approved',
-          updatedAt: serverTimestamp(),
-        });
-
-        // 2. Create or reactivate seller record in /sellers/{userId} while preserving createdAt
+        const appRef = doc(db, 'sellerApplications', app.id);
         const sellerRef = doc(db, 'sellers', app.userId);
         const existingSellerSnap = await getDoc(sellerRef);
+
         const sellerPayload = {
-          userEmail: app.userEmail,
-          fullName: app.fullName,
-          phoneNumber: app.phoneNumber || '',
-          whatsappNumber: app.whatsappNumber || '',
-          address: app.address || '',
+          userEmail: sanitizeText(app.userEmail, 160),
+          fullName: sanitizeText(app.fullName, 120),
+          phoneNumber: sanitizeText(app.phoneNumber || '', 30),
+          whatsappNumber: sanitizeText(app.whatsappNumber || '', 30),
+          address: sanitizeText(app.address || '', 400),
           status: 'Active' as const,
           updatedAt: serverTimestamp(),
         };
 
+        const batch = writeBatch(db);
+        batch.update(appRef, {
+          status: 'Approved',
+          updatedAt: serverTimestamp(),
+        });
+
         if (existingSellerSnap.exists()) {
-          await updateDoc(sellerRef, sellerPayload);
+          batch.update(sellerRef, sellerPayload);
         } else {
-          await setDoc(sellerRef, {
+          batch.set(sellerRef, {
             userId: app.userId,
             ...sellerPayload,
             createdAt: serverTimestamp(),
           });
         }
 
+        await batch.commit();
+        void notifyUserSilently(
+          app.userId,
+          'Seller Application Approved',
+          'Congratulations! Your seller KYC verification has been approved. You can now publish offers in the Seller Studio.'
+        );
         addToast(`Seller "${app.fullName}" has been approved!`, 'success');
       } catch (error) {
         handleFirestoreError(error, OperationType.WRITE, `sellers/${app.userId}`);
       }
     },
-    [isAdminAuthorized, addToast]
+    [isAdminAuthorized, addToast, notifyUserSilently]
   );
 
   const rejectSellerApplication = useCallback(
@@ -909,90 +1070,124 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
           status: 'Rejected',
           updatedAt: serverTimestamp(),
         });
+        void notifyUserSilently(
+          appId,
+          'Seller Application Rejected',
+          'Your seller KYC application was rejected. Please review your details and National ID photo on the Become a Seller page and resubmit.'
+        );
         addToast('Seller application rejected.', 'info');
       } catch (error) {
         handleFirestoreError(error, OperationType.UPDATE, `sellerApplications/${appId}`);
       }
     },
-    [isAdminAuthorized, addToast]
+    [isAdminAuthorized, addToast, notifyUserSilently]
   );
 
   const banSeller = useCallback(
     async (sellerId: string) => {
       if (!isAdminAuthorized) throw new Error('Admin privileges required.');
       try {
-        await updateDoc(doc(db, 'sellers', sellerId), {
+        const sellerRef = doc(db, 'sellers', sellerId);
+        const appRef = doc(db, 'sellerApplications', sellerId);
+        const appSnap = await getDoc(appRef);
+
+        const batch = writeBatch(db);
+        batch.update(sellerRef, {
           status: 'Banned',
           updatedAt: serverTimestamp(),
         });
-        const appRef = doc(db, 'sellerApplications', sellerId);
-        const appSnap = await getDoc(appRef);
         if (appSnap.exists()) {
-          await updateDoc(appRef, {
+          batch.update(appRef, {
             status: 'Banned',
             updatedAt: serverTimestamp(),
           });
         }
+        await batch.commit();
+        void notifyUserSilently(
+          sellerId,
+          'Seller Account Suspended',
+          'Your seller privileges have been suspended by the marketplace administrator.'
+        );
         addToast('Seller banned.', 'info');
       } catch (error) {
         handleFirestoreError(error, OperationType.UPDATE, `sellers/${sellerId}`);
       }
     },
-    [isAdminAuthorized, addToast]
+    [isAdminAuthorized, addToast, notifyUserSilently]
   );
 
   const unbanSeller = useCallback(
     async (sellerId: string) => {
       if (!isAdminAuthorized) throw new Error('Admin privileges required.');
       try {
-        await updateDoc(doc(db, 'sellers', sellerId), {
+        const sellerRef = doc(db, 'sellers', sellerId);
+        const appRef = doc(db, 'sellerApplications', sellerId);
+        const appSnap = await getDoc(appRef);
+
+        const batch = writeBatch(db);
+        batch.update(sellerRef, {
           status: 'Active',
           updatedAt: serverTimestamp(),
         });
-        const appRef = doc(db, 'sellerApplications', sellerId);
-        const appSnap = await getDoc(appRef);
         if (appSnap.exists()) {
-          await updateDoc(appRef, {
+          batch.update(appRef, {
             status: 'Approved',
             updatedAt: serverTimestamp(),
           });
         }
+        await batch.commit();
+        void notifyUserSilently(
+          sellerId,
+          'Seller Account Restored',
+          'Your seller privileges have been restored. You can manage your listings and orders in the Seller Studio.'
+        );
         addToast('Seller unbanned and restored.', 'success');
       } catch (error) {
         handleFirestoreError(error, OperationType.UPDATE, `sellers/${sellerId}`);
       }
     },
-    [isAdminAuthorized, addToast]
+    [isAdminAuthorized, addToast, notifyUserSilently]
   );
 
-  // Wallet Operations
+  // Wallet Operations (Atomic Firestore Transactions)
   const depositToWallet = useCallback(
     async (amountInr: number, description = 'Wallet Top Up') => {
       if (!user) throw new Error('Please sign in to access your wallet.');
+      if (!user.emailVerified) {
+        throw new Error('Your Google account email must be verified to deposit funds.');
+      }
       const amount = Math.floor(Number(amountInr));
-      if (isNaN(amount) || amount <= 0) {
+      if (isNaN(amount) || amount <= 0 || amount > 10000000) {
         throw new Error('Please enter a valid deposit amount.');
       }
 
       try {
-        const currentBalance = wallet?.balanceInr || 0;
-        const newBalance = currentBalance + amount;
+        const walletRef = doc(db, 'wallets', user.uid);
+        const txRef = doc(collection(db, 'walletTransactions'));
+        const cleanDesc = sanitizeText(description || 'Wallet Top Up', 300) || 'Wallet Top Up';
 
-        // Update wallet
-        await setDoc(doc(db, 'wallets', user.uid), {
-          userId: user.uid,
-          balanceInr: newBalance,
-          updatedAt: serverTimestamp(),
-        });
-
-        // Record audit transaction
-        await addDoc(collection(db, 'walletTransactions'), {
-          userId: user.uid,
-          type: 'Deposit',
-          amountInr: amount,
-          description: sanitizeText(description, 300),
-          status: 'Completed',
-          createdAt: serverTimestamp(),
+        await runTransaction(db, async (tx) => {
+          const walletSnap = await tx.get(walletRef);
+          const currentBalance = walletSnap.exists()
+            ? Number((walletSnap.data() as Wallet).balanceInr) || 0
+            : 0;
+          const newBalance = currentBalance + amount;
+          if (newBalance > 100000000) {
+            throw new Error('Wallet balance limit exceeded.');
+          }
+          tx.set(walletRef, {
+            userId: user.uid,
+            balanceInr: newBalance,
+            updatedAt: serverTimestamp(),
+          });
+          tx.set(txRef, {
+            userId: user.uid,
+            type: 'Deposit',
+            amountInr: amount,
+            description: cleanDesc,
+            status: 'Completed',
+            createdAt: serverTimestamp(),
+          });
         });
 
         addToast(`Added ₹${amount.toLocaleString()} to your wallet.`, 'success');
@@ -1000,22 +1195,21 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         handleFirestoreError(error, OperationType.WRITE, `wallets/${user.uid}`);
       }
     },
-    [user, wallet, addToast]
+    [user, addToast]
   );
 
   const withdrawFromWallet = useCallback(
     async (amountInr: number, payoutDetails: string) => {
       if (!user) throw new Error('Please sign in to withdraw funds.');
+      if (!user.emailVerified) {
+        throw new Error('Your Google account email must be verified to withdraw funds.');
+      }
       const amount = Math.floor(Number(amountInr));
-      if (isNaN(amount) || amount <= 0) {
+      if (isNaN(amount) || amount <= 0 || amount > 10000000) {
         throw new Error('Please enter a valid withdrawal amount.');
       }
       if (amount < MIN_WITHDRAWAL_INR) {
         throw new Error(`Minimum withdrawal limit is ₹${MIN_WITHDRAWAL_INR.toLocaleString()} INR.`);
-      }
-      const currentBalance = wallet?.balanceInr || 0;
-      if (currentBalance < amount) {
-        throw new Error(`Insufficient wallet balance. You have ₹${currentBalance.toLocaleString()} INR.`);
       }
       const payout = sanitizeText(payoutDetails, 200);
       if (!payout) {
@@ -1023,23 +1217,33 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       }
 
       try {
-        const newBalance = currentBalance - amount;
+        const walletRef = doc(db, 'wallets', user.uid);
+        const txRef = doc(collection(db, 'walletTransactions'));
 
-        // Update wallet balance
-        await setDoc(doc(db, 'wallets', user.uid), {
-          userId: user.uid,
-          balanceInr: newBalance,
-          updatedAt: serverTimestamp(),
-        });
-
-        // Record withdrawal transaction
-        await addDoc(collection(db, 'walletTransactions'), {
-          userId: user.uid,
-          type: 'Withdrawal',
-          amountInr: amount,
-          description: `Withdrawal request to: ${payout}`,
-          status: 'Pending',
-          createdAt: serverTimestamp(),
+        await runTransaction(db, async (tx) => {
+          const walletSnap = await tx.get(walletRef);
+          const currentBalance = walletSnap.exists()
+            ? Number((walletSnap.data() as Wallet).balanceInr) || 0
+            : 0;
+          if (currentBalance < amount) {
+            throw new Error(
+              `Insufficient wallet balance. You have ₹${currentBalance.toLocaleString()} INR.`
+            );
+          }
+          tx.set(walletRef, {
+            userId: user.uid,
+            balanceInr: currentBalance - amount,
+            updatedAt: serverTimestamp(),
+          });
+          tx.set(txRef, {
+            userId: user.uid,
+            type: 'Withdrawal',
+            amountInr: amount,
+            description: sanitizeText(`Withdrawal request to: ${payout}`, 300),
+            payoutDetails: payout,
+            status: 'Pending',
+            createdAt: serverTimestamp(),
+          });
         });
 
         addToast(`Withdrawal of ₹${amount.toLocaleString()} submitted for payout.`, 'success');
@@ -1047,7 +1251,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         handleFirestoreError(error, OperationType.WRITE, `wallets/${user.uid}`);
       }
     },
-    [user, wallet, addToast]
+    [user, addToast]
   );
 
   // CRUD 1: Global Site Settings
@@ -1253,7 +1457,15 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
           ? catalogueGame.iconUrl.trim().slice(0, FIELD_LIMITS.IMAGE_URL_MAX)
           : '';
       try {
-        await setDoc(doc(db, 'games', docId), {
+        const gameRef = doc(db, 'games', docId);
+        const existingGameSnap = await getDoc(gameRef);
+        if (existingGameSnap.exists()) {
+          return {
+            id: existingGameSnap.id,
+            ...(existingGameSnap.data() as Omit<Game, 'id'>),
+          };
+        }
+        await setDoc(gameRef, {
           title,
           slug: safeSlug,
           iconUrl,
@@ -1390,7 +1602,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     [addToast]
   );
 
-  // CRUD 5: Orders (Supports Wallet checkout or direct order placement)
+  // CRUD 5: Orders (Atomic Transaction for Checkout, Stock Decrement, and Wallet Debit)
   const createOrder = useCallback(
     async (input: {
       listing: Listing;
@@ -1401,9 +1613,12 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       if (!user || !user.email) {
         throw new Error('You must sign in with Google to place an order.');
       }
+      if (!user.emailVerified) {
+        throw new Error('Your Google account email must be verified to place an order.');
+      }
       const qty = Math.floor(Number(input.quantity));
-      if (isNaN(qty) || qty < 1 || qty > input.listing.stock) {
-        throw new Error('Requested quantity exceeds available stock.');
+      if (isNaN(qty) || qty < 1 || qty > 10000) {
+        throw new Error('Please choose a valid order quantity.');
       }
       const instructions = sanitizeText(
         input.deliveryInstructions,
@@ -1413,78 +1628,102 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         throw new Error('Please provide your in-game character name, server, or delivery details.');
       }
 
-      const unitPrice = Math.round(Number(input.listing.price) * 100) / 100;
-      const totalPrice = Math.round(unitPrice * qty * 100) / 100;
-      // Convert order price to INR: 1 USD = 86.5 INR
-      const priceInInr = Math.round(totalPrice * CURRENCIES.INR.rate);
-
-      if (input.useWallet) {
-        const balance = wallet?.balanceInr || 0;
-        if (balance < priceInInr) {
-          throw new Error(
-            `Insufficient wallet balance. Total is ₹${priceInInr.toLocaleString()} INR, but your wallet has ₹${balance.toLocaleString()} INR. Top up your wallet or pay with external method.`
-          );
-        }
-      }
-
       const resolvedSellerUid =
         input.listing.sellerUid ||
         allSellers.find((s) => s.fullName.toLowerCase() === input.listing.sellerName.toLowerCase())?.userId ||
         '';
 
       try {
-        const docRef = await addDoc(collection(db, 'orders'), {
-          listingId: input.listing.id,
-          listingTitle: sanitizeText(input.listing.title, FIELD_LIMITS.LISTING_TITLE_MAX),
-          gameTitle: sanitizeText(input.listing.gameTitle, FIELD_LIMITS.GAME_TITLE_MAX),
-          categoryName: sanitizeText(input.listing.categoryName, FIELD_LIMITS.CATEGORY_NAME_MAX),
-          sellerName: sanitizeText(input.listing.sellerName, FIELD_LIMITS.SELLER_NAME_MAX),
-          quantity: qty,
-          unitPrice,
-          totalPrice,
-          buyerUid: user.uid,
-          buyerEmail: sanitizeText(user.email, 160),
-          buyerName: sanitizeText(user.displayName || user.email.split('@')[0], 100),
-          deliveryInstructions: instructions,
-          status: 'Pending',
-          ...(resolvedSellerUid ? { sellerUid: sanitizeText(resolvedSellerUid, 128) } : {}),
-          payoutCredited: false,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
+        const listingRef = doc(db, 'listings', input.listing.id);
+        const orderRef = doc(collection(db, 'orders'));
+        const walletRef = doc(db, 'wallets', user.uid);
+        const txRef = doc(collection(db, 'walletTransactions'));
 
-        // Decrement listing stock
-        const newStock = Math.max(0, input.listing.stock - qty);
-        await updateDoc(doc(db, 'listings', input.listing.id), {
-          stock: newStock,
-          updatedAt: serverTimestamp(),
-        });
+        await runTransaction(db, async (tx) => {
+          const listingSnap = await tx.get(listingRef);
+          if (!listingSnap.exists()) {
+            throw new Error('This listing is no longer available.');
+          }
+          const liveListing = listingSnap.data() as Omit<Listing, 'id'>;
+          if (!liveListing.active) {
+            throw new Error('This offer is currently paused by the seller.');
+          }
+          const liveStock = Number(liveListing.stock) || 0;
+          if (qty > liveStock) {
+            throw new Error(`Requested quantity exceeds available stock (${liveStock} remaining).`);
+          }
 
-        // Deduct from wallet if wallet payment was selected
-        if (input.useWallet && wallet) {
-          const newBalance = wallet.balanceInr - priceInInr;
-          await setDoc(doc(db, 'wallets', user.uid), {
-            userId: user.uid,
-            balanceInr: newBalance,
+          const unitPrice = Math.round(Number(liveListing.price) * 100) / 100;
+          const totalPrice = Math.round(unitPrice * qty * 100) / 100;
+          const priceInInr = Math.round(totalPrice * CURRENCIES.INR.rate);
+
+          let liveWalletBalance = 0;
+          if (input.useWallet) {
+            const walletSnap = await tx.get(walletRef);
+            liveWalletBalance = walletSnap.exists()
+              ? Number((walletSnap.data() as Wallet).balanceInr) || 0
+              : 0;
+            if (liveWalletBalance < priceInInr) {
+              throw new Error(
+                `Insufficient wallet balance. Total is ₹${priceInInr.toLocaleString()} INR, but your wallet has ₹${liveWalletBalance.toLocaleString()} INR.`
+              );
+            }
+          }
+
+          const finalSellerUid = sanitizeText(liveListing.sellerUid || resolvedSellerUid, 128);
+
+          tx.set(orderRef, {
+            listingId: input.listing.id,
+            listingTitle: sanitizeText(liveListing.title, FIELD_LIMITS.LISTING_TITLE_MAX),
+            gameTitle: sanitizeText(liveListing.gameTitle, FIELD_LIMITS.GAME_TITLE_MAX),
+            categoryName: sanitizeText(liveListing.categoryName, FIELD_LIMITS.CATEGORY_NAME_MAX),
+            sellerName: sanitizeText(liveListing.sellerName, FIELD_LIMITS.SELLER_NAME_MAX),
+            quantity: qty,
+            unitPrice,
+            totalPrice,
+            buyerUid: user.uid,
+            buyerEmail: sanitizeText(user.email || '', 160),
+            buyerName: sanitizeText(user.displayName || (user.email || '').split('@')[0], 100),
+            deliveryInstructions: instructions,
+            status: 'Pending',
+            ...(finalSellerUid ? { sellerUid: finalSellerUid } : {}),
+            payoutCredited: false,
+            createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
-          await addDoc(collection(db, 'walletTransactions'), {
-            userId: user.uid,
-            type: 'Purchase',
-            amountInr: priceInInr,
-            description: `Order #${docRef.id.slice(0, 8).toUpperCase()} - ${input.listing.title} x${qty}`,
-            status: 'Completed',
-            createdAt: serverTimestamp(),
-          });
-        }
 
-        addToast(`Order #${docRef.id.slice(0, 8).toUpperCase()} placed!`, 'success');
-        return docRef.id;
+          tx.update(listingRef, {
+            stock: liveStock - qty,
+            updatedAt: serverTimestamp(),
+          });
+
+          if (input.useWallet && priceInInr > 0) {
+            tx.set(walletRef, {
+              userId: user.uid,
+              balanceInr: liveWalletBalance - priceInInr,
+              updatedAt: serverTimestamp(),
+            });
+            tx.set(txRef, {
+              userId: user.uid,
+              type: 'Purchase',
+              amountInr: priceInInr,
+              description: sanitizeText(
+                `Order #${orderRef.id.slice(0, 8).toUpperCase()} - ${liveListing.title} x${qty}`,
+                300
+              ),
+              status: 'Completed',
+              createdAt: serverTimestamp(),
+            });
+          }
+        });
+
+        addToast(`Order #${orderRef.id.slice(0, 8).toUpperCase()} placed!`, 'success');
+        return orderRef.id;
       } catch (error) {
         handleFirestoreError(error, OperationType.CREATE, 'orders');
       }
     },
-    [user, wallet, allSellers, addToast]
+    [user, allSellers, addToast]
   );
 
   const updateOrderStatus = useCallback(
@@ -1514,35 +1753,66 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         throw new Error('Only pending orders can be completed.');
       }
 
-      const payoutInr = Math.round((Number(order.totalPrice) || 0) * CURRENCIES.INR.rate);
-
       try {
-        await updateDoc(doc(db, 'orders', order.id), {
-          status: 'Completed',
-          payoutCredited: true,
-          updatedAt: serverTimestamp(),
-        });
+        const orderRef = doc(db, 'orders', order.id);
+        const walletRef = doc(db, 'wallets', user.uid);
+        const txRef = doc(collection(db, 'walletTransactions'));
+        let creditedAmount = 0;
 
-        if (!order.payoutCredited && payoutInr > 0) {
-          const currentBalance = wallet?.balanceInr || 0;
-          await setDoc(doc(db, 'wallets', user.uid), {
-            userId: user.uid,
-            balanceInr: currentBalance + payoutInr,
+        await runTransaction(db, async (tx) => {
+          const orderSnap = await tx.get(orderRef);
+          if (!orderSnap.exists()) {
+            throw new Error('Order could not be found.');
+          }
+          const liveOrder = orderSnap.data() as Omit<Order, 'id'>;
+          if (liveOrder.sellerUid !== user.uid) {
+            throw new Error('You can only fulfill orders assigned to your seller account.');
+          }
+          if (liveOrder.status !== 'Pending') {
+            throw new Error('This order has already been processed.');
+          }
+
+          const payoutInr = Math.round((Number(liveOrder.totalPrice) || 0) * CURRENCIES.INR.rate);
+          const shouldCredit = !liveOrder.payoutCredited && payoutInr > 0;
+
+          let currentBalance = 0;
+          if (shouldCredit) {
+            const walletSnap = await tx.get(walletRef);
+            currentBalance = walletSnap.exists()
+              ? Number((walletSnap.data() as Wallet).balanceInr) || 0
+              : 0;
+          }
+
+          tx.update(orderRef, {
+            status: 'Completed',
+            payoutCredited: true,
             updatedAt: serverTimestamp(),
           });
-          await addDoc(collection(db, 'walletTransactions'), {
-            userId: user.uid,
-            type: 'Sale',
-            amountInr: payoutInr,
-            description: sanitizeText(
-              `Sale payout: Order #${order.id.slice(0, 8).toUpperCase()} (${order.listingTitle} x${order.quantity})`,
-              300
-            ),
-            status: 'Completed',
-            createdAt: serverTimestamp(),
-          });
+
+          if (shouldCredit) {
+            creditedAmount = payoutInr;
+            tx.set(walletRef, {
+              userId: user.uid,
+              balanceInr: currentBalance + payoutInr,
+              updatedAt: serverTimestamp(),
+            });
+            tx.set(txRef, {
+              userId: user.uid,
+              type: 'Sale',
+              amountInr: payoutInr,
+              description: sanitizeText(
+                `Sale payout: Order #${order.id.slice(0, 8).toUpperCase()} (${liveOrder.listingTitle} x${liveOrder.quantity})`,
+                300
+              ),
+              status: 'Completed',
+              createdAt: serverTimestamp(),
+            });
+          }
+        });
+
+        if (creditedAmount > 0) {
           addToast(
-            `Order #${order.id.slice(0, 8).toUpperCase()} completed! ₹${payoutInr.toLocaleString()} INR credited to your wallet.`,
+            `Order #${order.id.slice(0, 8).toUpperCase()} completed! ₹${creditedAmount.toLocaleString()} INR credited to your wallet.`,
             'success'
           );
         } else {
@@ -1552,7 +1822,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         handleFirestoreError(error, OperationType.UPDATE, `orders/${order.id}`);
       }
     },
-    [user, isSeller, wallet, addToast]
+    [user, isSeller, addToast]
   );
 
   const cancelSellerOrder = useCallback(
@@ -1703,6 +1973,108 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     [addToast]
   );
 
+  const notifications = React.useMemo(() => {
+    const merged = new Map<string, MarketplaceNotification>();
+    broadcastNotifications.forEach((n) => merged.set(n.id, n));
+    userNotifications.forEach((n) => merged.set(n.id, n));
+    return Array.from(merged.values()).sort((a, b) => {
+      const tA = a.createdAt?.toMillis?.() || Date.now();
+      const tB = b.createdAt?.toMillis?.() || Date.now();
+      return tB - tA;
+    });
+  }, [broadcastNotifications, userNotifications]);
+
+  const unreadNotificationCount = React.useMemo(() => {
+    return notifications.filter((n) => {
+      const ts = n.createdAt?.toMillis?.() ?? Date.now();
+      return ts > lastNotificationsReadAt;
+    }).length;
+  }, [notifications, lastNotificationsReadAt]);
+
+  const markNotificationsRead = useCallback(() => {
+    const latestTs = Math.max(
+      Date.now(),
+      ...notifications.map((n) => n.createdAt?.toMillis?.() || 0)
+    );
+    setLastNotificationsReadAt(latestTs);
+    try {
+      localStorage.setItem(NOTIFICATIONS_READ_AT_STORAGE_KEY, String(latestTs));
+    } catch {
+      // Ignore storage quota issues
+    }
+  }, [notifications]);
+
+  const sendNotification = useCallback(
+    async (input: {
+      title: string;
+      message: string;
+      targetType: NotificationTargetType;
+      targetUid?: string;
+    }) => {
+      if (!isAdminAuthorized || !user || !user.emailVerified) {
+        throw new Error('Admin authorization and verified Google sign-in are required.');
+      }
+      const cleanTitle = sanitizeText(input.title, FIELD_LIMITS.NOTIFICATION_TITLE_MAX);
+      const cleanMessage = sanitizeText(input.message, FIELD_LIMITS.NOTIFICATION_MESSAGE_MAX);
+      if (!cleanTitle) {
+        throw new Error('Notification title is required.');
+      }
+      if (!cleanMessage) {
+        throw new Error('Notification message is required.');
+      }
+
+      const targetType: NotificationTargetType = input.targetType === 'user' ? 'user' : 'all';
+      const cleanTargetUid =
+        targetType === 'user'
+          ? sanitizeText(input.targetUid || '', 128).replace(/[^a-zA-Z0-9_-]/g, '')
+          : '';
+      if (targetType === 'user' && !cleanTargetUid) {
+        throw new Error('Please select or enter a valid target User UID.');
+      }
+
+      const senderName = sanitizeText(
+        user.displayName || user.email?.split('@')[0] || 'Admin',
+        FIELD_LIMITS.NOTIFICATION_SENDER_MAX
+      );
+
+      try {
+        await addDoc(collection(db, 'notifications'), {
+          title: cleanTitle,
+          message: cleanMessage,
+          targetType,
+          targetUid: cleanTargetUid,
+          senderUid: user.uid,
+          senderName: senderName || 'Admin',
+          createdAt: serverTimestamp(),
+        });
+        addToast(
+          targetType === 'all'
+            ? 'Broadcast notification sent to all users.'
+            : 'Notification sent to target user.',
+          'success'
+        );
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, 'notifications');
+      }
+    },
+    [isAdminAuthorized, user, addToast]
+  );
+
+  const deleteNotification = useCallback(
+    async (notificationId: string) => {
+      if (!isAdminAuthorized) {
+        throw new Error('Admin authorization is required.');
+      }
+      try {
+        await deleteDoc(doc(db, 'notifications', notificationId));
+        addToast('Notification deleted.', 'info');
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, `notifications/${notificationId}`);
+      }
+    },
+    [isAdminAuthorized, addToast]
+  );
+
   const loadingData = !(settingsLoaded && categoriesLoaded && gamesLoaded && listingsLoaded);
   const minWithdrawalActiveCurrency = getMinWithdrawalInCurrency(currency);
 
@@ -1761,6 +2133,12 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         conversations,
         startOrOpenConversation,
         sendChatMessage,
+        notifications,
+        adminNotifications,
+        unreadNotificationCount,
+        markNotificationsRead,
+        sendNotification,
+        deleteNotification,
         toasts,
         addToast,
         removeToast,

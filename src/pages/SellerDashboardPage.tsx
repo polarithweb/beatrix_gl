@@ -19,7 +19,6 @@ import {
   AlertCircle,
   User as UserIcon,
   Sparkles,
-  Store,
   Loader2,
 } from 'lucide-react';
 import { useMarketplace } from '../context/MarketplaceContext';
@@ -30,6 +29,7 @@ import {
   Listing,
   OrderStatus,
   compressImageToDataUrl,
+  extractReadableErrorMessage,
 } from '../types';
 import { scoreGameSearchMatch } from '../data/gamesCatalogue';
 
@@ -93,6 +93,7 @@ export const SellerDashboardPage: React.FC = () => {
   const [savingListing, setSavingListing] = useState(false);
   const [listingFormError, setListingFormError] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [updatingListingId, setUpdatingListingId] = useState<string | null>(null);
 
   // Incoming Orders Filter
   const [orderStatusFilter, setOrderStatusFilter] = useState<'All' | OrderStatus>('All');
@@ -251,11 +252,26 @@ export const SellerDashboardPage: React.FC = () => {
 
       resetListingForm();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to publish listing.';
+      const msg = extractReadableErrorMessage(err, 'Failed to publish listing.');
       setListingFormError(msg);
       addToast(msg, 'error');
     } finally {
       setSavingListing(false);
+    }
+  };
+
+  const handleQuickListingMutation = async (
+    listingId: string,
+    action: () => Promise<void>,
+    fallbackMsg: string
+  ) => {
+    setUpdatingListingId(listingId);
+    try {
+      await action();
+    } catch (err: unknown) {
+      addToast(extractReadableErrorMessage(err, fallbackMsg), 'error');
+    } finally {
+      setUpdatingListingId(null);
     }
   };
 
@@ -297,7 +313,7 @@ export const SellerDashboardPage: React.FC = () => {
       setShowWithdrawModal(false);
       setPayoutDetails('');
     } catch (err: unknown) {
-      setWithdrawError(err instanceof Error ? err.message : 'Withdrawal failed.');
+      setWithdrawError(extractReadableErrorMessage(err, 'Withdrawal failed.'));
     } finally {
       setIsWithdrawing(false);
     }
@@ -315,14 +331,14 @@ export const SellerDashboardPage: React.FC = () => {
       });
       navigate(`/chat?conversationId=${encodeURIComponent(convId)}`);
     } catch (err: unknown) {
-      addToast(err instanceof Error ? err.message : 'Could not open buyer chat.', 'error');
+      addToast(extractReadableErrorMessage(err, 'Could not open buyer chat.'), 'error');
     }
   };
 
   if (!authReady) {
     return (
       <main className="max-w-5xl mx-auto px-4 py-16">
-        <div className="h-64 rounded-3xl black-box animate-pulse" />
+        <div className="h-64 rounded-md black-box animate-pulse" />
       </main>
     );
   }
@@ -330,20 +346,17 @@ export const SellerDashboardPage: React.FC = () => {
   if (!user) {
     return (
       <main className="max-w-xl mx-auto px-4 py-16 text-center">
-        <div className="black-box-strong rounded-3xl p-8 border border-neutral-800 shadow-lg space-y-5 text-white">
-          <div className="w-16 h-16 black-circle mx-auto flex items-center justify-center text-white">
-            <Store className="w-8 h-8" />
-          </div>
-          <h1 className="font-display font-black text-2xl text-white">
+        <div className="black-box-strong rounded-md p-8 space-y-5 text-white">
+          <h1 className="font-display font-semibold text-2xl text-white">
             Sign In to Open Seller Studio
           </h1>
-          <p className="text-sm text-neutral-300 font-medium">
+          <p className="text-sm text-neutral-300 font-normal">
             Log in with your verified Google account to list items, manage buyer orders, and withdraw your earnings.
           </p>
           <button
             type="button"
             onClick={signInWithGoogle}
-            className="btn-navy inline-flex items-center gap-2 px-6 py-3 rounded-full text-sm shadow-md"
+            className="btn-navy inline-flex items-center gap-2 px-6 py-3 rounded-md text-sm shadow-md"
           >
             <UserIcon className="w-4 h-4" />
             <span>Sign in with Google</span>
@@ -356,22 +369,15 @@ export const SellerDashboardPage: React.FC = () => {
   if (!isSeller || !sellerRecord) {
     return (
       <main className="max-w-2xl mx-auto px-4 py-14 text-center">
-        <div className="black-box-strong rounded-3xl p-8 border border-neutral-800 shadow-lg space-y-4 text-white">
-          <div className="w-16 h-16 black-circle mx-auto flex items-center justify-center bg-amber-950 text-amber-300 border border-amber-700">
-            {sellerApplication?.status === 'Pending' ? (
-              <Clock className="w-8 h-8" />
-            ) : (
-              <ShieldCheck className="w-8 h-8" />
-            )}
-          </div>
-          <h1 className="font-display font-black text-2xl text-white">
+        <div className="black-box-strong rounded-md p-8 space-y-4 text-white">
+          <h1 className="font-display font-semibold text-2xl text-white">
             {sellerRecord?.status === 'Banned'
               ? 'Seller Privileges Suspended'
               : sellerApplication?.status === 'Pending'
               ? 'Seller Verification Under Review'
               : 'Seller Verification Required'}
           </h1>
-          <p className="text-sm text-neutral-300 font-medium max-w-md mx-auto">
+          <p className="text-sm text-neutral-300 font-normal max-w-md mx-auto">
             {sellerRecord?.status === 'Banned'
               ? 'Your seller account has been suspended by the platform administrator.'
               : sellerApplication?.status === 'Pending'
@@ -381,7 +387,7 @@ export const SellerDashboardPage: React.FC = () => {
           {sellerRecord?.status !== 'Banned' && (
             <Link
               to="/become-seller"
-              className="btn-navy inline-flex items-center gap-2 px-6 py-3 rounded-full text-sm shadow-md mt-2"
+              className="btn-navy inline-flex items-center gap-2 px-6 py-3 rounded-md text-sm shadow-md mt-2"
             >
               <ShieldCheck className="w-4 h-4" />
               <span>
@@ -399,40 +405,40 @@ export const SellerDashboardPage: React.FC = () => {
   return (
     <main className="max-w-[1400px] w-full max-w-full min-w-0 overflow-x-hidden mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-8">
       {/* Top Seller Banner & Wallet Overview */}
-      <section className="black-box-strong rounded-3xl p-6 sm:p-8 border border-neutral-800 shadow-[0_12px_36px_rgba(0,0,0,0.45)] space-y-6 text-white">
+      <section className="black-box-strong rounded-md p-6 sm:p-8 space-y-6 text-white">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-2 min-w-0">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-950 text-emerald-300 text-xs font-extrabold border border-emerald-700">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-emerald-950/80 text-emerald-300 text-xs font-medium border border-emerald-500/45">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
               <span>Verified Seller Studio</span>
             </div>
-            <h1 className="font-vintage font-bold text-2xl sm:text-4xl text-white break-words">
+            <h1 className="font-vintage font-semibold text-2xl sm:text-4xl text-white break-words">
               {sellerRecord.fullName}&apos;s Selling Hub
             </h1>
-            <p className="text-xs sm:text-sm text-neutral-300 font-medium">
+            <p className="text-xs sm:text-sm text-neutral-300 font-normal">
               Publish offers across {catalogueGames.length} games, set your own prices and stock, fulfill orders, and withdraw earnings.
             </p>
           </div>
 
           {/* Direct Seller Wallet & Quick Withdraw Card */}
-          <div className="black-subbox rounded-2xl p-5 border border-neutral-800 min-w-0 sm:min-w-[340px] space-y-3">
+          <div className="black-subbox rounded-md p-5 min-w-0 sm:min-w-[340px] space-y-3">
             <div className="flex items-center justify-between gap-3">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-neutral-300 flex items-center gap-1.5">
-                <WalletIcon className="w-4 h-4 text-pink-300" />
+              <span className="text-[11px] font-medium uppercase tracking-wider text-neutral-300 flex items-center gap-1.5">
+                <WalletIcon className="w-4 h-4 text-red-400" />
                 Seller Wallet Balance
               </span>
               <Link
                 to="/wallet"
-                className="text-xs font-bold text-pink-300 hover:underline"
+                className="text-xs font-medium text-red-400 hover:text-red-300 hover:underline"
               >
                 Full History &rarr;
               </Link>
             </div>
             <div className="flex items-baseline gap-2.5 flex-wrap">
-              <span className="font-mono font-black text-2xl sm:text-3xl text-white">
+              <span className="font-mono font-semibold text-2xl sm:text-3xl text-white">
                 {formatInr(balanceInr)}
               </span>
-              <span className="font-mono text-xs font-bold text-pink-300 bg-neutral-900 px-2.5 py-0.5 rounded-full border border-neutral-700">
+              <span className="font-mono text-xs font-medium text-white bg-neutral-900 px-2.5 py-0.5 rounded-md border border-red-500/40">
                 ≈ {formatPrice(balanceInUsd)}
               </span>
             </div>
@@ -444,43 +450,43 @@ export const SellerDashboardPage: React.FC = () => {
                   setWithdrawAmount(Math.max(minWithdrawalInr, Math.min(balanceInr, minWithdrawalInr)));
                   setShowWithdrawModal(true);
                 }}
-                className="btn-navy flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold shadow-sm"
+                className="btn-navy flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-md text-xs font-medium shadow-sm"
               >
                 <ArrowUpRight className="w-4 h-4" />
                 <span>Withdraw</span>
               </button>
               <Link
                 to="/wallet"
-                className="btn-navy-outline inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold"
+                className="btn-navy-outline inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-md text-xs font-medium"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>Wallet</span>
               </Link>
             </div>
-            <p className="text-[11px] text-neutral-400 font-medium">
+            <p className="text-[11px] text-neutral-400 font-normal">
               Min withdrawal: ₹{minWithdrawalInr.toLocaleString()} INR · Completed orders credit wallet automatically.
             </p>
           </div>
         </div>
 
         {/* 3 KPI Strip */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-neutral-800">
-          <div className="black-subbox rounded-2xl p-4 border border-neutral-800">
-            <div className="text-xs font-bold text-neutral-400">My Published Offers</div>
-            <div className="font-mono font-black text-2xl text-white mt-1 tabular-nums">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-red-950/70">
+          <div className="black-subbox rounded-md p-4">
+            <div className="text-xs font-medium text-neutral-300">My Published Offers</div>
+            <div className="font-mono font-semibold text-2xl text-white mt-1 tabular-nums">
               {myListings.filter((l) => l.active).length}{' '}
-              <span className="text-xs text-neutral-400 font-semibold">/ {myListings.length} total</span>
+              <span className="text-xs text-neutral-400 font-normal">/ {myListings.length} total</span>
             </div>
           </div>
-          <div className="black-subbox rounded-2xl p-4 border border-neutral-800">
-            <div className="text-xs font-bold text-neutral-400">Pending Orders to Fulfill</div>
-            <div className="font-mono font-black text-2xl text-amber-400 mt-1 tabular-nums">
+          <div className="black-subbox rounded-md p-4">
+            <div className="text-xs font-medium text-neutral-300">Pending Orders to Fulfill</div>
+            <div className="font-mono font-semibold text-2xl text-amber-400 mt-1 tabular-nums">
               {pendingOrdersCount}
             </div>
           </div>
-          <div className="black-subbox rounded-2xl p-4 border border-neutral-800">
-            <div className="text-xs font-bold text-neutral-400">Completed Sales</div>
-            <div className="font-mono font-black text-2xl text-emerald-400 mt-1 tabular-nums">
+          <div className="black-subbox rounded-md p-4">
+            <div className="text-xs font-medium text-neutral-300">Completed Sales</div>
+            <div className="font-mono font-semibold text-2xl text-emerald-400 mt-1 tabular-nums">
               {completedOrdersCount}
             </div>
           </div>
@@ -492,7 +498,7 @@ export const SellerDashboardPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveTab('listings')}
-          className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs sm:text-sm font-bold transition-all ${
+          className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-md text-xs sm:text-sm font-medium transition-all ${
             activeTab === 'listings' ? 'btn-navy shadow-md' : 'btn-navy-outline'
           }`}
         >
@@ -503,14 +509,14 @@ export const SellerDashboardPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveTab('orders')}
-          className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs sm:text-sm font-bold transition-all ${
+          className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-md text-xs sm:text-sm font-medium transition-all ${
             activeTab === 'orders' ? 'btn-navy shadow-md' : 'btn-navy-outline'
           }`}
         >
           <ShoppingBag className="w-4 h-4" />
           <span>Incoming Orders ({sellerOrders.length})</span>
           {pendingOrdersCount > 0 && (
-            <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black">
+            <span className="px-2 py-0.5 rounded-md bg-neutral-950 text-white border border-red-500/50 text-[10px] font-semibold">
               {pendingOrdersCount}
             </span>
           )}
@@ -519,7 +525,7 @@ export const SellerDashboardPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveTab('payouts')}
-          className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs sm:text-sm font-bold transition-all ${
+          className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-md text-xs sm:text-sm font-medium transition-all ${
             activeTab === 'payouts' ? 'btn-navy shadow-md' : 'btn-navy-outline'
           }`}
         >
@@ -534,14 +540,14 @@ export const SellerDashboardPage: React.FC = () => {
           {/* Publish / Edit Offer Form */}
           <form
             onSubmit={handleSaveListing}
-            className="black-box-strong rounded-3xl p-6 sm:p-8 border border-neutral-800 shadow-sm space-y-5 text-white"
+            className="black-box-strong rounded-md p-6 sm:p-8 shadow-sm space-y-5 text-white"
           >
             <div className="flex items-center justify-between gap-4 flex-wrap">
               <div>
-                <h2 className="font-display font-black text-xl text-white">
+                <h2 className="font-display font-semibold text-xl text-white">
                   {editingListingId ? 'Edit Your Marketplace Offer' : 'Publish a New Item / Offer'}
                 </h2>
-                <p className="text-xs text-neutral-300 font-medium mt-0.5">
+                <p className="text-xs text-neutral-300 font-normal mt-0.5">
                   Choose any game and category, set your price and stock, and go live immediately.
                 </p>
               </div>
@@ -549,7 +555,7 @@ export const SellerDashboardPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={resetListingForm}
-                  className="btn-pink px-4 py-1.5 rounded-full text-xs font-bold"
+                  className="btn-pink px-4 py-1.5 rounded-md text-xs font-medium"
                 >
                   Cancel Edit
                 </button>
@@ -557,7 +563,7 @@ export const SellerDashboardPage: React.FC = () => {
             </div>
 
             {listingFormError && (
-              <div className="p-3.5 rounded-2xl bg-rose-950 border border-rose-800 text-rose-200 text-xs font-bold flex items-center gap-2">
+              <div className="p-3.5 rounded-md bg-rose-950/90 border border-rose-500/60 text-rose-200 text-xs font-medium flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
                 <span>{listingFormError}</span>
               </div>
@@ -568,7 +574,7 @@ export const SellerDashboardPage: React.FC = () => {
               <div className="space-y-1.5 relative">
                 <label
                   htmlFor="seller-game-search"
-                  className="block text-xs font-extrabold uppercase tracking-wider text-white"
+                  className="block text-xs font-medium uppercase tracking-wider text-neutral-200"
                 >
                   Select Game *
                 </label>
@@ -585,12 +591,12 @@ export const SellerDashboardPage: React.FC = () => {
                     setListingGameDropdownOpen(true);
                   }}
                   placeholder="Type game name (e.g., Valorant, Minecraft, GTA 5)..."
-                  className="w-full black-input rounded-xl px-3.5 py-2.5 text-sm text-white font-semibold placeholder:text-neutral-500 focus:outline-none focus:ring-2 focus:ring-pink-400"
+                  className="w-full black-input rounded-md px-3.5 py-2.5 text-sm text-white font-normal placeholder:text-neutral-400 focus:outline-none"
                 />
                 {listingGameDropdownOpen && (
-                  <div className="absolute left-0 right-0 top-full mt-1 z-30 max-h-56 overflow-y-auto bg-neutral-950 rounded-xl border border-neutral-700 shadow-xl divide-y divide-neutral-800">
+                  <div className="absolute left-0 right-0 top-full mt-1 z-30 max-h-56 overflow-y-auto black-box-strong rounded-md shadow-xl divide-y divide-red-950/60">
                     {searchableGames.length === 0 ? (
-                      <div className="px-3.5 py-2.5 text-xs text-neutral-400">
+                      <div className="px-3.5 py-2.5 text-xs text-neutral-300">
                         No matching game found.
                       </div>
                     ) : (
@@ -604,7 +610,7 @@ export const SellerDashboardPage: React.FC = () => {
                             setListingGameSearch(g.title);
                             setListingGameDropdownOpen(false);
                           }}
-                          className="w-full text-left px-3.5 py-2 text-xs font-semibold text-white hover:bg-neutral-900 flex items-center justify-between"
+                          className="w-full text-left px-3.5 py-2 text-xs font-medium text-white hover:bg-red-950/50 flex items-center justify-between"
                         >
                           <span>{g.title}</span>
                           <span className="text-[10px] text-neutral-400 font-mono">/{g.slug}</span>
@@ -619,7 +625,7 @@ export const SellerDashboardPage: React.FC = () => {
               <div className="space-y-1.5">
                 <label
                   htmlFor="seller-category-select"
-                  className="block text-xs font-extrabold uppercase tracking-wider text-white"
+                  className="block text-xs font-medium uppercase tracking-wider text-neutral-200"
                 >
                   Category *
                 </label>
@@ -628,7 +634,7 @@ export const SellerDashboardPage: React.FC = () => {
                   required
                   value={listingCategoryId}
                   onChange={(e) => setListingCategoryId(e.target.value)}
-                  className="w-full black-input rounded-xl px-3.5 py-2.5 text-sm text-white font-semibold focus:outline-none focus:ring-2 focus:ring-pink-400"
+                  className="w-full black-input rounded-md px-3.5 py-2.5 text-sm text-white font-normal focus:outline-none"
                 >
                   <option value="">-- Choose Category --</option>
                   {categories.map((c) => (
@@ -638,7 +644,7 @@ export const SellerDashboardPage: React.FC = () => {
                   ))}
                 </select>
                 {categories.length === 0 && (
-                  <p className="text-[11px] text-amber-300 font-semibold">
+                  <p className="text-[11px] text-amber-400 font-medium">
                     No categories exist yet. Please ask an admin to add marketplace categories first.
                   </p>
                 )}
@@ -648,7 +654,7 @@ export const SellerDashboardPage: React.FC = () => {
             <div className="space-y-1.5">
               <label
                 htmlFor="seller-offer-title"
-                className="block text-xs font-extrabold uppercase tracking-wider text-white"
+                className="block text-xs font-medium uppercase tracking-wider text-neutral-200"
               >
                 Offer Title *
               </label>
@@ -660,14 +666,14 @@ export const SellerDashboardPage: React.FC = () => {
                 value={listingTitle}
                 onChange={(e) => setListingTitle(e.target.value)}
                 placeholder="e.g., 5,000 VP Instant Gift Card Code — Global"
-                className="w-full black-input rounded-xl px-3.5 py-2.5 text-sm text-white font-semibold placeholder:text-neutral-500 focus:outline-none focus:ring-2 focus:ring-pink-400"
+                className="w-full black-input rounded-md px-3.5 py-2.5 text-sm text-white font-normal placeholder:text-neutral-400 focus:outline-none"
               />
             </div>
 
             <div className="space-y-1.5">
               <label
                 htmlFor="seller-offer-desc"
-                className="block text-xs font-extrabold uppercase tracking-wider text-white"
+                className="block text-xs font-medium uppercase tracking-wider text-neutral-200"
               >
                 Offer Description &amp; Delivery Terms
               </label>
@@ -678,7 +684,7 @@ export const SellerDashboardPage: React.FC = () => {
                 value={listingDesc}
                 onChange={(e) => setListingDesc(e.target.value)}
                 placeholder="Describe region, account specs, or how you deliver in-game items..."
-                className="w-full black-input rounded-xl p-3.5 text-sm text-white font-medium placeholder:text-neutral-500 focus:outline-none focus:ring-2 focus:ring-pink-400"
+                className="w-full black-input rounded-md p-3.5 text-sm text-white font-normal placeholder:text-neutral-400 focus:outline-none"
               />
             </div>
 
@@ -686,7 +692,7 @@ export const SellerDashboardPage: React.FC = () => {
               <div className="space-y-1.5">
                 <label
                   htmlFor="seller-offer-price"
-                  className="block text-xs font-extrabold uppercase tracking-wider text-white"
+                  className="block text-xs font-medium uppercase tracking-wider text-neutral-200"
                 >
                   Unit Price (USD) *
                 </label>
@@ -699,9 +705,9 @@ export const SellerDashboardPage: React.FC = () => {
                   required
                   value={listingPrice}
                   onChange={(e) => setListingPrice(e.target.value)}
-                  className="w-full black-input rounded-xl px-3.5 py-2 text-sm text-white font-mono font-bold focus:outline-none focus:ring-2 focus:ring-pink-400"
+                  className="w-full black-input rounded-md px-3.5 py-2 text-sm text-white font-mono font-medium focus:outline-none"
                 />
-                <span className="text-[11px] font-mono font-semibold text-neutral-400 block">
+                <span className="text-[11px] font-mono font-normal text-neutral-400 block">
                   Shows as {formatPrice(Number(listingPrice) || 0)} ({currency})
                 </span>
               </div>
@@ -709,7 +715,7 @@ export const SellerDashboardPage: React.FC = () => {
               <div className="space-y-1.5">
                 <label
                   htmlFor="seller-offer-stock"
-                  className="block text-xs font-extrabold uppercase tracking-wider text-white"
+                  className="block text-xs font-medium uppercase tracking-wider text-neutral-200"
                 >
                   Available Stock *
                 </label>
@@ -722,14 +728,14 @@ export const SellerDashboardPage: React.FC = () => {
                   required
                   value={listingStock}
                   onChange={(e) => setListingStock(e.target.value)}
-                  className="w-full black-input rounded-xl px-3.5 py-2 text-sm text-white font-mono font-bold focus:outline-none focus:ring-2 focus:ring-pink-400"
+                  className="w-full black-input rounded-md px-3.5 py-2 text-sm text-white font-mono font-medium focus:outline-none"
                 />
               </div>
 
               <div className="space-y-1.5">
                 <label
                   htmlFor="seller-offer-speed"
-                  className="block text-xs font-extrabold uppercase tracking-wider text-white"
+                  className="block text-xs font-medium uppercase tracking-wider text-neutral-200"
                 >
                   Delivery Speed
                 </label>
@@ -737,7 +743,7 @@ export const SellerDashboardPage: React.FC = () => {
                   id="seller-offer-speed"
                   value={listingSpeed}
                   onChange={(e) => setListingSpeed(e.target.value)}
-                  className="w-full black-input rounded-xl px-3.5 py-2 text-sm text-white font-semibold focus:outline-none focus:ring-2 focus:ring-pink-400"
+                  className="w-full black-input rounded-md px-3.5 py-2 text-sm text-white font-normal focus:outline-none"
                 >
                   {DELIVERY_SPEED_OPTIONS.map((sp) => (
                     <option key={sp} value={sp}>
@@ -750,7 +756,7 @@ export const SellerDashboardPage: React.FC = () => {
               <div className="space-y-1.5">
                 <label
                   htmlFor="seller-display-handle"
-                  className="block text-xs font-extrabold uppercase tracking-wider text-white"
+                  className="block text-xs font-medium uppercase tracking-wider text-neutral-200"
                 >
                   Seller Display Handle
                 </label>
@@ -760,7 +766,7 @@ export const SellerDashboardPage: React.FC = () => {
                   maxLength={FIELD_LIMITS.SELLER_NAME_MAX}
                   value={listingSellerName}
                   onChange={(e) => setListingSellerName(e.target.value)}
-                  className="w-full black-input rounded-xl px-3.5 py-2 text-sm text-white font-semibold focus:outline-none focus:ring-2 focus:ring-pink-400"
+                  className="w-full black-input rounded-md px-3.5 py-2 text-sm text-white font-normal focus:outline-none"
                 />
               </div>
             </div>
@@ -768,7 +774,7 @@ export const SellerDashboardPage: React.FC = () => {
             <div className="space-y-1.5">
               <label
                 htmlFor="seller-offer-image"
-                className="block text-xs font-extrabold uppercase tracking-wider text-white"
+                className="block text-xs font-medium uppercase tracking-wider text-neutral-200"
               >
                 Offer Thumbnail (Optional Image URL or Upload)
               </label>
@@ -779,9 +785,9 @@ export const SellerDashboardPage: React.FC = () => {
                   value={listingImageUrl}
                   onChange={(e) => setListingImageUrl(e.target.value)}
                   placeholder="https://... or upload an image file"
-                  className="flex-1 black-input rounded-xl px-3.5 py-2 text-xs text-white font-medium placeholder:text-neutral-500 focus:outline-none focus:ring-2 focus:ring-pink-400"
+                  className="flex-1 black-input rounded-md px-3.5 py-2 text-xs text-white font-normal placeholder:text-neutral-400 focus:outline-none"
                 />
-                <label className="btn-pink px-4 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer shrink-0">
+                <label className="btn-pink px-4 py-2 rounded-md text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer shrink-0">
                   <Upload className="w-3.5 h-3.5" />
                   <span>Upload Thumbnail</span>
                   <input
@@ -794,13 +800,13 @@ export const SellerDashboardPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2 border-t border-neutral-800">
-              <label className="inline-flex items-center gap-2 text-xs font-bold text-white cursor-pointer">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2 border-t border-red-950/70">
+              <label className="inline-flex items-center gap-2 text-xs font-medium text-neutral-200 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={listingActive}
                   onChange={(e) => setListingActive(e.target.checked)}
-                  className="rounded accent-pink-400 w-4 h-4"
+                  className="rounded accent-red-500 w-4 h-4"
                 />
                 <span>Active &amp; visible to buyers on storefront</span>
               </label>
@@ -808,7 +814,7 @@ export const SellerDashboardPage: React.FC = () => {
               <button
                 type="submit"
                 disabled={savingListing || categories.length === 0}
-                className="btn-navy px-6 py-3 rounded-full text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 shadow-md disabled:opacity-50"
+                className="btn-navy px-6 py-3 rounded-md text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-2 shadow-md disabled:opacity-50"
               >
                 {savingListing ? (
                   <>
@@ -826,21 +832,20 @@ export const SellerDashboardPage: React.FC = () => {
           </form>
 
           {/* My Listed Items */}
-          <div className="black-box rounded-3xl p-6 sm:p-8 border border-neutral-800 shadow-sm space-y-4 text-white">
-            <h2 className="font-display font-black text-lg text-white">
+          <div className="black-box rounded-md p-6 sm:p-8 shadow-sm space-y-4 text-white">
+            <h2 className="font-display font-semibold text-lg text-white">
               My Listed Offers ({myListings.length})
             </h2>
 
             {myListings.length === 0 ? (
               <div className="py-10 text-center space-y-2 text-neutral-300">
-                <Package className="w-9 h-9 mx-auto text-neutral-500" />
-                <div className="text-sm font-bold text-white">No items listed yet</div>
+                <div className="text-sm font-medium text-white">No items listed yet</div>
                 <p className="text-xs max-w-sm mx-auto text-neutral-400">
                   Use the form above to publish your first gaming offer with custom pricing and stock.
                 </p>
               </div>
             ) : (
-              <div className="divide-y divide-neutral-800">
+              <div className="divide-y divide-red-950/60">
                 {myListings.map((item) => (
                   <div
                     key={item.id}
@@ -848,84 +853,95 @@ export const SellerDashboardPage: React.FC = () => {
                   >
                     <div className="space-y-1 min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2 text-xs">
-                        <span className="font-extrabold text-pink-300">{item.gameTitle}</span>
-                        <span className="text-neutral-500">·</span>
-                        <span className="font-semibold text-neutral-300">{item.categoryName}</span>
-                        <span className="text-neutral-500">·</span>
+                        <span className="font-medium text-white">{item.gameTitle}</span>
+                        <span className="text-neutral-600">·</span>
+                        <span className="font-normal text-neutral-300">{item.categoryName}</span>
+                        <span className="text-neutral-600">·</span>
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          className={`px-2 py-0.5 rounded-md text-[10px] font-medium ${
                             item.active
-                              ? 'bg-emerald-950 text-emerald-300 border border-emerald-700'
-                              : 'bg-neutral-800 text-neutral-300 border border-neutral-700'
+                              ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-500/45'
+                              : 'bg-neutral-900 text-neutral-300 border border-neutral-700'
                           }`}
                         >
                           {item.active ? 'Live' : 'Paused'}
                         </span>
                       </div>
-                      <div className="font-display font-black text-base text-white break-words">
+                      <div className="font-display font-semibold text-base text-white break-words">
                         {item.title}
                       </div>
-                      <div className="text-xs font-mono font-bold text-neutral-300 tabular-nums">
+                      <div className="text-xs font-mono font-normal text-neutral-300 tabular-nums">
                         {formatPrice(item.price)} (${item.price.toFixed(2)} USD) · Stock: {item.stock} · {item.deliverySpeed}
                       </div>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
                       {/* Quick Inline Stock Adjuster */}
-                      <div className="inline-flex items-center gap-1 px-2 py-1 rounded-full black-subbox border border-neutral-700 text-xs font-mono">
+                      <div className="inline-flex items-center gap-1 px-2 py-1 rounded-md black-subbox text-xs font-mono">
                         <button
                           type="button"
-                          disabled={item.stock <= 0}
+                          disabled={item.stock <= 0 || updatingListingId === item.id}
                           onClick={() =>
-                            updateListing(item.id, {
-                              gameId: item.gameId,
-                              gameSlug: item.gameSlug,
-                              gameTitle: item.gameTitle,
-                              categoryId: item.categoryId,
-                              categoryName: item.categoryName,
-                              title: item.title,
-                              description: item.description,
-                              price: item.price,
-                              stock: Math.max(0, item.stock - 1),
-                              deliverySpeed: item.deliverySpeed,
-                              sellerName: item.sellerName,
-                              sellerRating: item.sellerRating,
-                              imageUrl: item.imageUrl,
-                              active: item.active,
-                              sellerUid: item.sellerUid,
-                            })
+                            handleQuickListingMutation(
+                              item.id,
+                              () =>
+                                updateListing(item.id, {
+                                  gameId: item.gameId,
+                                  gameSlug: item.gameSlug,
+                                  gameTitle: item.gameTitle,
+                                  categoryId: item.categoryId,
+                                  categoryName: item.categoryName,
+                                  title: item.title,
+                                  description: item.description,
+                                  price: item.price,
+                                  stock: Math.max(0, item.stock - 1),
+                                  deliverySpeed: item.deliverySpeed,
+                                  sellerName: item.sellerName,
+                                  sellerRating: item.sellerRating,
+                                  imageUrl: item.imageUrl,
+                                  active: item.active,
+                                  sellerUid: item.sellerUid,
+                                }),
+                              'Failed to update stock.'
+                            )
                           }
-                          className="w-5 h-5 rounded-full bg-neutral-900 hover:bg-neutral-800 disabled:opacity-40 text-white font-bold flex items-center justify-center"
+                          className="w-5 h-5 rounded-md bg-neutral-900 hover:bg-red-950 border border-neutral-700 hover:border-red-500/60 disabled:opacity-40 text-white font-medium flex items-center justify-center"
                           title="Decrease stock by 1"
                           aria-label={`Decrease stock for ${item.title}`}
                         >
                           -
                         </button>
-                        <span className="px-1.5 font-bold text-white tabular-nums" title="Current Stock">
+                        <span className="px-1.5 font-medium text-white tabular-nums" title="Current Stock">
                           {item.stock}
                         </span>
                         <button
                           type="button"
+                          disabled={updatingListingId === item.id}
                           onClick={() =>
-                            updateListing(item.id, {
-                              gameId: item.gameId,
-                              gameSlug: item.gameSlug,
-                              gameTitle: item.gameTitle,
-                              categoryId: item.categoryId,
-                              categoryName: item.categoryName,
-                              title: item.title,
-                              description: item.description,
-                              price: item.price,
-                              stock: item.stock + 1,
-                              deliverySpeed: item.deliverySpeed,
-                              sellerName: item.sellerName,
-                              sellerRating: item.sellerRating,
-                              imageUrl: item.imageUrl,
-                              active: item.active,
-                              sellerUid: item.sellerUid,
-                            })
+                            handleQuickListingMutation(
+                              item.id,
+                              () =>
+                                updateListing(item.id, {
+                                  gameId: item.gameId,
+                                  gameSlug: item.gameSlug,
+                                  gameTitle: item.gameTitle,
+                                  categoryId: item.categoryId,
+                                  categoryName: item.categoryName,
+                                  title: item.title,
+                                  description: item.description,
+                                  price: item.price,
+                                  stock: item.stock + 1,
+                                  deliverySpeed: item.deliverySpeed,
+                                  sellerName: item.sellerName,
+                                  sellerRating: item.sellerRating,
+                                  imageUrl: item.imageUrl,
+                                  active: item.active,
+                                  sellerUid: item.sellerUid,
+                                }),
+                              'Failed to update stock.'
+                            )
                           }
-                          className="w-5 h-5 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white font-bold flex items-center justify-center"
+                          className="w-5 h-5 rounded-md bg-neutral-900 hover:bg-red-950 border border-neutral-700 hover:border-red-500/60 disabled:opacity-40 text-white font-medium flex items-center justify-center"
                           title="Increase stock by 1"
                           aria-label={`Increase stock for ${item.title}`}
                         >
@@ -935,7 +951,7 @@ export const SellerDashboardPage: React.FC = () => {
 
                       <Link
                         to={`/listing/${item.id}`}
-                        className="btn-navy-outline px-3 py-1.5 rounded-full text-xs font-bold inline-flex items-center gap-1"
+                        className="btn-navy-outline px-3 py-1.5 rounded-md text-xs font-medium inline-flex items-center gap-1"
                         title="View public listing"
                       >
                         <Eye className="w-3.5 h-3.5" />
@@ -943,33 +959,39 @@ export const SellerDashboardPage: React.FC = () => {
                       </Link>
                       <button
                         type="button"
+                        disabled={updatingListingId === item.id}
                         onClick={() =>
-                          updateListing(item.id, {
-                            gameId: item.gameId,
-                            gameSlug: item.gameSlug,
-                            gameTitle: item.gameTitle,
-                            categoryId: item.categoryId,
-                            categoryName: item.categoryName,
-                            title: item.title,
-                            description: item.description,
-                            price: item.price,
-                            stock: item.stock,
-                            deliverySpeed: item.deliverySpeed,
-                            sellerName: item.sellerName,
-                            sellerRating: item.sellerRating,
-                            imageUrl: item.imageUrl,
-                            active: !item.active,
-                            sellerUid: item.sellerUid,
-                          })
+                          handleQuickListingMutation(
+                            item.id,
+                            () =>
+                              updateListing(item.id, {
+                                gameId: item.gameId,
+                                gameSlug: item.gameSlug,
+                                gameTitle: item.gameTitle,
+                                categoryId: item.categoryId,
+                                categoryName: item.categoryName,
+                                title: item.title,
+                                description: item.description,
+                                price: item.price,
+                                stock: item.stock,
+                                deliverySpeed: item.deliverySpeed,
+                                sellerName: item.sellerName,
+                                sellerRating: item.sellerRating,
+                                imageUrl: item.imageUrl,
+                                active: !item.active,
+                                sellerUid: item.sellerUid,
+                              }),
+                            'Failed to update listing status.'
+                          )
                         }
-                        className="px-3 py-1.5 rounded-full black-subbox text-xs font-bold text-white border border-neutral-700"
+                        className="px-3 py-1.5 rounded-md black-subbox text-xs font-medium text-white disabled:opacity-50"
                       >
                         {item.active ? 'Pause' : 'Activate'}
                       </button>
                       <button
                         type="button"
                         onClick={() => handleStartEdit(item)}
-                        className="p-2 rounded-full black-subbox text-white border border-neutral-700 hover:border-pink-400"
+                        className="p-2 rounded-md black-subbox text-white"
                         aria-label={`Edit ${item.title}`}
                         title="Edit offer"
                       >
@@ -979,18 +1001,25 @@ export const SellerDashboardPage: React.FC = () => {
                         <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"
-                            onClick={async () => {
-                              await deleteListing(item.id);
-                              setConfirmDeleteId(null);
-                            }}
-                            className="px-2.5 py-1.5 rounded-full bg-rose-600 text-white text-[11px] font-bold"
+                            disabled={updatingListingId === item.id}
+                            onClick={() =>
+                              handleQuickListingMutation(
+                                item.id,
+                                async () => {
+                                  await deleteListing(item.id);
+                                  setConfirmDeleteId(null);
+                                },
+                                'Failed to delete listing.'
+                              )
+                            }
+                            className="px-2.5 py-1.5 rounded-md bg-rose-600 text-white text-[11px] font-medium disabled:opacity-50"
                           >
                             Confirm Delete
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(null)}
-                            className="px-2 py-1.5 rounded-full black-subbox text-[11px] font-bold text-neutral-200 border border-neutral-700"
+                            className="px-2 py-1.5 rounded-md black-subbox text-[11px] font-medium text-white"
                           >
                             Cancel
                           </button>
@@ -999,7 +1028,7 @@ export const SellerDashboardPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteId(item.id)}
-                          className="p-2 rounded-full bg-rose-950 hover:bg-rose-900 text-rose-300 border border-rose-800"
+                          className="p-2 rounded-md bg-rose-950/80 hover:bg-rose-900 text-rose-300 border border-rose-500/45"
                           aria-label={`Delete ${item.title}`}
                           title="Delete offer"
                         >
@@ -1017,13 +1046,13 @@ export const SellerDashboardPage: React.FC = () => {
 
       {/* TAB 2: INCOMING BUYER ORDERS */}
       {activeTab === 'orders' && (
-        <div className="black-box-strong rounded-3xl p-6 sm:p-8 border border-neutral-800 shadow-sm space-y-6 text-white">
+        <div className="black-box-strong rounded-md p-6 sm:p-8 shadow-sm space-y-6 text-white">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h2 className="font-display font-black text-xl text-white">
+              <h2 className="font-display font-semibold text-xl text-white">
                 Incoming Buyer Orders ({filteredSellerOrders.length})
               </h2>
-              <p className="text-xs text-neutral-300 font-medium mt-0.5">
+              <p className="text-xs text-neutral-300 font-normal mt-0.5">
                 Deliver items using the buyer&apos;s instructions, message them directly, and mark orders Completed to credit your wallet.
               </p>
             </div>
@@ -1034,8 +1063,8 @@ export const SellerDashboardPage: React.FC = () => {
                   key={st}
                   type="button"
                   onClick={() => setOrderStatusFilter(st)}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all ${
-                    orderStatusFilter === st ? 'btn-navy' : 'black-subbox text-neutral-200 border border-neutral-700'
+                  className={`px-3.5 py-1.5 rounded-md text-xs font-medium transition-all ${
+                    orderStatusFilter === st ? 'btn-navy' : 'black-subbox text-neutral-200 hover:text-white'
                   }`}
                 >
                   {st}
@@ -1046,8 +1075,7 @@ export const SellerDashboardPage: React.FC = () => {
 
           {filteredSellerOrders.length === 0 ? (
             <div className="py-12 text-center space-y-2 text-neutral-300">
-              <ShoppingBag className="w-9 h-9 mx-auto text-neutral-500" />
-              <div className="text-sm font-bold text-white">No incoming orders yet</div>
+              <div className="text-sm font-medium text-white">No incoming orders yet</div>
               <p className="text-xs max-w-sm mx-auto text-neutral-400">
                 Orders placed by buyers on your listings will appear here in real time.
               </p>
@@ -1061,36 +1089,36 @@ export const SellerDashboardPage: React.FC = () => {
                 return (
                   <div
                     key={order.id}
-                    className="black-subbox rounded-2xl p-5 border border-neutral-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                    className="black-subbox rounded-md p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
                   >
                     <div className="space-y-2 min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-400 font-semibold">
-                        <span className="font-mono font-extrabold text-white">
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-300 font-normal">
+                        <span className="font-mono font-semibold text-red-400">
                           #{order.id.slice(0, 10).toUpperCase()}
                         </span>
-                        <span>·</span>
-                        <span className="font-bold text-pink-300">{order.gameTitle}</span>
-                        <span>·</span>
+                        <span className="text-neutral-600">·</span>
+                        <span className="font-medium text-white">{order.gameTitle}</span>
+                        <span className="text-neutral-600">·</span>
                         <span>{order.categoryName}</span>
-                        <span>·</span>
+                        <span className="text-neutral-600">·</span>
                         <span>Buyer: {order.buyerName}</span>
                       </div>
 
-                      <div className="font-display font-black text-base text-white break-words">
+                      <div className="font-display font-semibold text-base text-white break-words">
                         {order.listingTitle} (Qty: {order.quantity})
                       </div>
 
-                      <div className="black-input rounded-xl px-3.5 py-2 text-xs text-neutral-200 font-semibold break-words">
+                      <div className="black-input rounded-md px-3.5 py-2 text-xs text-neutral-100 font-normal break-words">
                         Buyer Delivery Notes: {order.deliveryInstructions}
                       </div>
                     </div>
 
-                    <div className="flex flex-col items-start lg:items-end gap-3 shrink-0 border-t lg:border-t-0 pt-3 lg:pt-0 border-neutral-800">
+                    <div className="flex flex-col items-start lg:items-end gap-3 shrink-0 border-t lg:border-t-0 pt-3 lg:pt-0 border-red-950/70">
                       <div className="text-left lg:text-right">
-                        <div className="font-mono font-black text-lg text-white">
+                        <div className="font-mono font-semibold text-lg text-white">
                           {formatPrice(order.totalPrice)}
                         </div>
-                        <div className="text-[11px] font-mono font-bold text-emerald-400">
+                        <div className="text-[11px] font-mono font-medium text-emerald-400">
                           Payout: {formatInr(payoutInr)}
                         </div>
                       </div>
@@ -1099,7 +1127,7 @@ export const SellerDashboardPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => handleChatWithBuyer(order)}
-                          className="btn-pink px-3.5 py-1.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5"
+                          className="btn-pink px-3.5 py-1.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5"
                         >
                           <MessageCircle className="w-3.5 h-3.5" />
                           <span>Chat with Buyer</span>
@@ -1116,14 +1144,14 @@ export const SellerDashboardPage: React.FC = () => {
                                   await completeSellerOrder(order);
                                 } catch (err: unknown) {
                                   addToast(
-                                    err instanceof Error ? err.message : 'Failed to complete order.',
+                                    extractReadableErrorMessage(err, 'Failed to complete order.'),
                                     'error'
                                   );
                                 } finally {
                                   setProcessingOrderId(null);
                                 }
                               }}
-                              className="btn-navy px-4 py-1.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50"
+                              className="btn-navy px-4 py-1.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 disabled:opacity-50"
                             >
                               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300" />
                               <span>{isBusy ? 'Processing...' : 'Complete & Credit'}</span>
@@ -1137,14 +1165,14 @@ export const SellerDashboardPage: React.FC = () => {
                                   await cancelSellerOrder(order);
                                 } catch (err: unknown) {
                                   addToast(
-                                    err instanceof Error ? err.message : 'Failed to cancel order.',
+                                    extractReadableErrorMessage(err, 'Failed to cancel order.'),
                                     'error'
                                   );
                                 } finally {
                                   setProcessingOrderId(null);
                                 }
                               }}
-                              className="px-3 py-1.5 rounded-full bg-rose-950 hover:bg-rose-900 text-rose-300 text-xs font-bold border border-rose-800"
+                              className="px-3 py-1.5 rounded-md bg-rose-950/80 hover:bg-rose-900 text-rose-300 text-xs font-medium border border-rose-500/45"
                             >
                               Cancel
                             </button>
@@ -1152,14 +1180,14 @@ export const SellerDashboardPage: React.FC = () => {
                         )}
 
                         {order.status === 'Completed' && (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-300 bg-emerald-950 px-3 py-1 rounded-full border border-emerald-700">
+                          <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-300 bg-emerald-950/80 px-3 py-1 rounded-md border border-emerald-500/45">
                             <CheckCircle2 className="w-3.5 h-3.5" />
                             <span>Completed</span>
                           </span>
                         )}
 
                         {order.status === 'Cancelled' && (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-rose-300 bg-rose-950 px-3 py-1 rounded-full border border-rose-700">
+                          <span className="inline-flex items-center gap-1 text-xs font-medium text-rose-300 bg-rose-950/80 px-3 py-1 rounded-md border border-rose-500/45">
                             <XCircle className="w-3.5 h-3.5" />
                             <span>Cancelled</span>
                           </span>
@@ -1176,13 +1204,13 @@ export const SellerDashboardPage: React.FC = () => {
 
       {/* TAB 3: WALLET & PAYOUT HISTORY */}
       {activeTab === 'payouts' && (
-        <div className="black-box-strong rounded-3xl p-6 sm:p-8 border border-neutral-800 shadow-sm space-y-5 text-white">
+        <div className="black-box-strong rounded-md p-6 sm:p-8 shadow-sm space-y-5 text-white">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h2 className="font-display font-black text-xl text-white">
+              <h2 className="font-display font-semibold text-xl text-white">
                 Recent Sales &amp; Withdrawal Activity
               </h2>
-              <p className="text-xs text-neutral-300 font-medium">
+              <p className="text-xs text-neutral-300 font-normal">
                 Track all completed sale credits and payout withdrawal requests.
               </p>
             </div>
@@ -1192,7 +1220,7 @@ export const SellerDashboardPage: React.FC = () => {
                 setWithdrawError(null);
                 setShowWithdrawModal(true);
               }}
-              className="btn-navy px-5 py-2.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5"
+              className="btn-navy px-5 py-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5"
             >
               <ArrowUpRight className="w-4 h-4" />
               <span>Request Withdrawal</span>
@@ -1200,21 +1228,21 @@ export const SellerDashboardPage: React.FC = () => {
           </div>
 
           {walletTransactions.length === 0 ? (
-            <div className="py-10 text-center text-neutral-400 text-xs font-medium">
+            <div className="py-10 text-center text-neutral-400 text-xs font-normal">
               No wallet transactions recorded yet. Complete orders to receive sales payouts.
             </div>
           ) : (
-            <div className="divide-y divide-neutral-800">
+            <div className="divide-y divide-red-950/60">
               {walletTransactions.map((tx) => {
                 const isCredit = tx.type === 'Deposit' || tx.type === 'Sale';
                 return (
                   <div key={tx.id} className="py-3.5 flex items-center justify-between gap-4">
                     <div className="flex items-center gap-3 min-w-0">
                       <div
-                        className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                        className={`w-9 h-9 rounded-md flex items-center justify-center shrink-0 ${
                           isCredit
-                            ? 'bg-emerald-950 text-emerald-300 border border-emerald-800'
-                            : 'bg-rose-950 text-rose-300 border border-rose-800'
+                            ? 'bg-emerald-950/80 text-emerald-400 border border-emerald-500/45'
+                            : 'bg-rose-950/80 text-rose-400 border border-rose-500/45'
                         }`}
                       >
                         {isCredit ? (
@@ -1224,7 +1252,7 @@ export const SellerDashboardPage: React.FC = () => {
                         )}
                       </div>
                       <div className="min-w-0">
-                        <div className="text-xs font-extrabold text-white truncate">
+                        <div className="text-xs font-medium text-white truncate">
                           {tx.description || tx.type}
                         </div>
                         <div className="text-[11px] font-mono text-neutral-400">
@@ -1236,7 +1264,7 @@ export const SellerDashboardPage: React.FC = () => {
 
                     <div className="text-right shrink-0">
                       <div
-                        className={`font-mono text-sm font-black ${
+                        className={`font-mono text-sm font-semibold ${
                           isCredit ? 'text-emerald-400' : 'text-white'
                         }`}
                       >
@@ -1253,17 +1281,17 @@ export const SellerDashboardPage: React.FC = () => {
 
       {/* Quick Withdraw Modal */}
       {showWithdrawModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs">
-          <div className="bg-black text-white rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl border border-neutral-800">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+          <div className="black-box-strong text-white rounded-md p-6 sm:p-8 max-w-md w-full shadow-2xl">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="font-display font-black text-lg text-white flex items-center gap-2">
-                <ArrowUpRight className="w-5 h-5 text-pink-300" />
+              <h3 className="font-display font-semibold text-lg text-white flex items-center gap-2">
+                <ArrowUpRight className="w-5 h-5 text-red-400" />
                 <span>Withdraw Seller Earnings</span>
               </h3>
               <button
                 type="button"
                 onClick={() => setShowWithdrawModal(false)}
-                className="text-neutral-400 hover:text-white p-1 font-bold"
+                className="text-neutral-400 hover:text-white p-1 font-medium"
                 aria-label="Close modal"
               >
                 ✕
@@ -1271,13 +1299,13 @@ export const SellerDashboardPage: React.FC = () => {
             </div>
 
             <form onSubmit={handleWithdrawSubmit} className="space-y-4">
-              <div className="p-3 rounded-xl bg-amber-950 border border-amber-700 text-amber-200 text-xs flex items-center justify-between font-bold">
+              <div className="p-3 rounded-md bg-amber-950/75 border border-amber-500/45 text-amber-200 text-xs flex items-center justify-between font-medium">
                 <span>Minimum Withdrawal:</span>
-                <span className="font-mono font-black text-white">₹{minWithdrawalInr.toLocaleString()} INR</span>
+                <span className="font-mono font-semibold text-white">₹{minWithdrawalInr.toLocaleString()} INR</span>
               </div>
 
               {withdrawError && (
-                <div className="p-3 rounded-xl bg-rose-950 border border-rose-800 text-rose-200 text-xs font-bold">
+                <div className="p-3 rounded-md bg-rose-950/90 border border-rose-500/60 text-rose-200 text-xs font-medium">
                   {withdrawError}
                 </div>
               )}
@@ -1285,7 +1313,7 @@ export const SellerDashboardPage: React.FC = () => {
               <div>
                 <label
                   htmlFor="seller-withdraw-amount"
-                  className="block text-xs font-extrabold uppercase tracking-wider text-white mb-1"
+                  className="block text-xs font-medium uppercase tracking-wider text-neutral-200 mb-1"
                 >
                   Amount (INR) *
                 </label>
@@ -1297,7 +1325,7 @@ export const SellerDashboardPage: React.FC = () => {
                   required
                   value={withdrawAmount}
                   onChange={(e) => setWithdrawAmount(Number(e.target.value))}
-                  className="w-full black-input rounded-xl px-4 py-2.5 text-sm font-mono font-bold text-white focus:outline-none focus:ring-2 focus:ring-pink-400"
+                  className="w-full black-input rounded-md px-4 py-2.5 text-sm font-mono font-medium text-white focus:outline-none"
                 />
                 <div className="text-[11px] font-mono text-neutral-400 mt-1">
                   Available: {formatInr(balanceInr)} (≈ {formatPrice(balanceInUsd)})
@@ -1307,7 +1335,7 @@ export const SellerDashboardPage: React.FC = () => {
               <div>
                 <label
                   htmlFor="seller-payout-dest"
-                  className="block text-xs font-extrabold uppercase tracking-wider text-white mb-1"
+                  className="block text-xs font-medium uppercase tracking-wider text-neutral-200 mb-1"
                 >
                   Payout Destination (Bank / UPI / PayPal) *
                 </label>
@@ -1319,14 +1347,14 @@ export const SellerDashboardPage: React.FC = () => {
                   value={payoutDetails}
                   onChange={(e) => setPayoutDetails(e.target.value)}
                   placeholder="e.g. UPI: name@okaxis or Bank IFSC + Account Number"
-                  className="w-full black-input rounded-xl px-4 py-2 text-xs text-white font-medium placeholder:text-neutral-500 focus:outline-none focus:ring-2 focus:ring-pink-400 resize-none"
+                  className="w-full black-input rounded-md px-4 py-2 text-xs text-white font-normal placeholder:text-neutral-400 focus:outline-none resize-none"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={isWithdrawing || balanceInr < minWithdrawalInr}
-                className="btn-navy w-full py-3 rounded-2xl text-xs uppercase tracking-wider font-bold disabled:opacity-50"
+                className="btn-navy w-full py-3 rounded-md text-xs uppercase tracking-wider font-medium disabled:opacity-50"
               >
                 {isWithdrawing
                   ? 'Submitting Payout Request...'

@@ -210,9 +210,16 @@ service cloud.firestore {
     // Validation Blueprint 8: Seller
     function isValidSeller(data) {
       return data.keys().hasAll(['userId', 'userEmail', 'fullName', 'status', 'createdAt', 'updatedAt']) &&
+      data.keys().hasOnly([
+        'userId', 'userEmail', 'fullName', 'phoneNumber',
+        'whatsappNumber', 'address', 'status', 'createdAt', 'updatedAt'
+      ]) &&
       isValidId(data.userId) &&
       data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 160 &&
       data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+      (!('phoneNumber' in data) || (data.phoneNumber is string && data.phoneNumber.size() <= 30)) &&
+      (!('whatsappNumber' in data) || (data.whatsappNumber is string && data.whatsappNumber.size() <= 30)) &&
+      (!('address' in data) || (data.address is string && data.address.size() <= 400)) &&
       data.status in ['Active', 'Banned'] &&
       data.createdAt is timestamp &&
       data.updatedAt == request.time;
@@ -223,18 +230,22 @@ service cloud.firestore {
       return data.keys().hasAll(['userId', 'balanceInr', 'updatedAt']) &&
       data.keys().hasOnly(['userId', 'balanceInr', 'updatedAt']) &&
       isValidId(data.userId) &&
-      data.balanceInr is number && data.balanceInr >= 0 &&
+      data.balanceInr is number && data.balanceInr >= 0 && data.balanceInr <= 100000000 &&
       data.updatedAt == request.time;
     }
 
     // Validation Blueprint 10: WalletTransaction
     function isValidWalletTransaction(data) {
       return data.keys().hasAll(['userId', 'type', 'amountInr', 'description', 'status', 'createdAt']) &&
+      data.keys().hasOnly([
+        'userId', 'type', 'amountInr', 'description', 'status', 'payoutDetails', 'createdAt'
+      ]) &&
       isValidId(data.userId) &&
       data.type in ['Deposit', 'Purchase', 'Sale', 'Withdrawal'] &&
-      data.amountInr is number && data.amountInr > 0 &&
-      data.description is string && data.description.size() <= 300 &&
+      data.amountInr is number && data.amountInr > 0 && data.amountInr <= 100000000 &&
+      data.description is string && data.description.size() >= 1 && data.description.size() <= 300 &&
       data.status in ['Completed', 'Pending', 'Rejected'] &&
+      (!('payoutDetails' in data) || (data.payoutDetails is string && data.payoutDetails.size() <= 200)) &&
       data.createdAt is timestamp;
     }
 
@@ -278,6 +289,27 @@ service cloud.firestore {
       isValidId(data.senderUid) &&
       data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 100 &&
       data.text is string && data.text.size() >= 1 && data.text.size() <= 1000 &&
+      data.createdAt == request.time;
+    }
+
+    // Validation Blueprint 13: AdminNotification
+    function isValidNotification(data) {
+      return data.keys().hasAll([
+        'title', 'message', 'targetType', 'targetUid', 'senderUid', 'senderName', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'title', 'message', 'targetType', 'targetUid', 'senderUid', 'senderName', 'createdAt'
+      ]) &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+      data.message is string && data.message.size() >= 1 && data.message.size() <= 600 &&
+      data.targetType in ['all', 'user'] &&
+      (
+        (data.targetType == 'all' && data.targetUid == '') ||
+        (data.targetType == 'user' && isValidId(data.targetUid))
+      ) &&
+      isValidId(data.senderUid) &&
+      data.senderUid == request.auth.uid &&
+      data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80 &&
       data.createdAt == request.time;
     }
 
@@ -349,7 +381,7 @@ service cloud.firestore {
           (incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'updatedAt']) &&
            incoming().gameId == existing().gameId &&
            incoming().categoryId == existing().categoryId &&
-           incoming().stock <= existing().stock &&
+           incoming().stock < existing().stock &&
            incoming().stock >= 0) ||
           // Action 2: Verified seller full management of their own listing
           (isActiveSeller() &&
@@ -411,6 +443,7 @@ service cloud.firestore {
            existing().sellerUid == request.auth.uid &&
            existing().status == 'Pending' &&
            incoming().status in ['Completed', 'Cancelled'] &&
+           (incoming().status == 'Completed' || !('payoutCredited' in incoming()) || incoming().payoutCredited == false) &&
            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'payoutCredited', 'updatedAt'])) ||
           // Action 3: Admin status transition override
           isAdmin()
@@ -465,10 +498,14 @@ service cloud.firestore {
       allow delete: if isVerifiedUser() && isValidId(appId) && isAdmin();
     }
 
-    // Collection 8: sellers (Public Read for reputation/badge, Admin Write for approve/ban)
+    // Collection 8: sellers (PII Isolated to Seller Owner & Admin; Admin Write for approve/ban)
     match /sellers/{sellerId} {
-      allow get: if isValidId(sellerId);
-      allow list: if true;
+      allow get: if isVerifiedUser() && isValidId(sellerId) && (
+        request.auth.uid == sellerId ||
+        (resource != null && resource.data.userId == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if isVerifiedUser() && isAdmin();
       allow create: if isVerifiedUser() && isValidId(sellerId) && isValidSeller(incoming()) && incoming().createdAt == request.time && isAdmin();
       allow update: if isVerifiedUser() && isValidId(sellerId) && isValidSeller(incoming()) && incoming().createdAt == existing().createdAt && incoming().userId == existing().userId && isAdmin();
       allow delete: if isVerifiedUser() && isValidId(sellerId) && isAdmin();
@@ -492,8 +529,11 @@ service cloud.firestore {
       allow update: if isVerifiedUser() &&
         isValidId(walletId) &&
         isValidWallet(incoming()) &&
-        (request.auth.uid == walletId || (resource != null && resource.data.userId == request.auth.uid)) &&
-        incoming().userId == request.auth.uid &&
+        incoming().userId == existing().userId && (
+          ((request.auth.uid == walletId || (resource != null && resource.data.userId == request.auth.uid)) &&
+           incoming().userId == request.auth.uid) ||
+          isAdmin()
+        ) &&
         incoming().balanceInr >= 0 &&
         incoming().updatedAt == request.time;
       allow delete: if isVerifiedUser() && isValidId(walletId) && isAdmin();
@@ -583,6 +623,28 @@ service cloud.firestore {
         allow update: if false;
         allow delete: if isVerifiedUser() && isValidId(conversationId) && isValidId(messageId) && isAdmin();
       }
+    }
+
+    // Collection 12: notifications (Admin broadcasts & targeted user alerts)
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && (
+        (resource != null && resource.data.targetType == 'all') ||
+        (isVerifiedUser() && (
+          isAdmin() ||
+          (resource != null && resource.data.targetUid == request.auth.uid)
+        ))
+      );
+      allow list: if (resource != null && resource.data.targetType == 'all') ||
+        (isVerifiedUser() && (
+          isAdmin() ||
+          (resource != null && resource.data.targetUid == request.auth.uid)
+        ));
+      allow create: if isVerifiedUser() &&
+        isValidId(notificationId) &&
+        isValidNotification(incoming()) &&
+        isAdmin();
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(notificationId) && isAdmin();
     }
   }
 }

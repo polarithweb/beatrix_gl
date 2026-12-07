@@ -5,9 +5,7 @@ import {
   Search,
   Clock,
   Star,
-  PackageOpen,
   ShieldCheck,
-  SlidersHorizontal,
 } from 'lucide-react';
 import { useMarketplace } from '../context/MarketplaceContext';
 import { matchesGameQuery } from '../data/gamesCatalogue';
@@ -97,8 +95,8 @@ export const GameMarketplacePage: React.FC = () => {
   if (loadingData) {
     return (
       <main className="max-w-[1400px] w-full max-w-full min-w-0 mx-auto px-4 sm:px-6 py-10 space-y-6">
-        <div className="h-56 rounded-3xl black-box animate-pulse" />
-        <div className="h-14 rounded-2xl black-box animate-pulse" />
+        <div className="h-56 rounded-md black-box animate-pulse" />
+        <div className="h-14 rounded-md black-box animate-pulse" />
       </main>
     );
   }
@@ -106,16 +104,13 @@ export const GameMarketplacePage: React.FC = () => {
   if (!game) {
     return (
       <main className="max-w-[1400px] w-full max-w-full min-w-0 mx-auto px-4 sm:px-6 py-16 text-center space-y-4">
-        <div className="w-14 h-14 rounded-2xl black-circle flex items-center justify-center mx-auto text-white">
-          <PackageOpen className="w-8 h-8" />
-        </div>
-        <h1 className="font-display font-black text-2xl text-slate-900">Game Not Found</h1>
-        <p className="text-sm text-slate-800 font-medium max-w-md mx-auto">
+        <h1 className="font-vintage font-black text-2xl text-on-silk-white text-white">Game Not Found</h1>
+        <p className="text-sm text-white/95 drop-shadow-[0_1px_6px_rgba(15,23,42,0.65)] font-medium max-w-md mx-auto">
           The requested game catalog could not be found or has not been created yet.
         </p>
         <Link
           to="/"
-          className="btn-navy inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-white font-bold text-xs shadow-md"
+          className="btn-navy inline-flex items-center gap-2 px-5 py-2.5 rounded-md text-white font-bold text-xs shadow-md"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Back to Marketplace</span>
@@ -128,20 +123,20 @@ export const GameMarketplacePage: React.FC = () => {
     <main className="space-y-8 pb-16 w-full max-w-full overflow-x-hidden min-w-0">
       {/* Custom Game Header Banner */}
       <section className="relative w-full max-w-full py-6 px-4 sm:px-6">
-        <div className="max-w-[1400px] w-full mx-auto relative rounded-3xl black-box-strong p-6 sm:p-10 border border-neutral-800 shadow-[0_16px_38px_rgba(0,0,0,0.45)] overflow-hidden min-w-0 space-y-6">
+        <div className="max-w-[1400px] w-full mx-auto relative rounded-md black-box-strong p-6 sm:p-10 overflow-hidden min-w-0 space-y-6">
           {game.bannerUrl && !bannerError && (
             <img
               src={game.bannerUrl}
               alt={game.title}
               referrerPolicy="no-referrer"
               onError={() => setBannerError(true)}
-              className="absolute inset-0 w-full h-full object-cover opacity-20 pointer-events-none"
+              className="absolute inset-0 w-full h-full object-cover opacity-15 pointer-events-none"
             />
           )}
 
           <Link
             to="/"
-            className="relative z-10 inline-flex items-center gap-1.5 text-xs font-bold text-neutral-300 hover:text-white transition-colors"
+            className="relative z-10 inline-flex items-center gap-1.5 text-xs font-medium text-neutral-300 hover:text-red-400 transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>All Marketplace Games</span>
@@ -157,22 +152,22 @@ export const GameMarketplacePage: React.FC = () => {
                   decoding="async"
                   referrerPolicy="no-referrer"
                   onError={() => setIconError(true)}
-                  className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover border-2 border-neutral-700 bg-black shadow-md shrink-0"
+                  className="w-16 h-16 sm:w-20 sm:h-20 rounded-md object-cover border border-red-500/50 bg-neutral-950 shadow-md shrink-0"
                 />
               ) : (
-                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl btn-navy text-white font-brand font-normal text-3xl flex items-center justify-center shadow-md shrink-0">
+                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-md btn-navy text-white font-brand font-normal text-3xl flex items-center justify-center shadow-md shrink-0">
                   {game.title.charAt(0).toUpperCase()}
                 </div>
               )}
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 font-script text-base text-pink-300 font-bold truncate">
-                  <ShieldCheck className="w-3.5 h-3.5 shrink-0 text-pink-300" />
+                <div className="flex items-center gap-2 font-script text-sm text-emerald-400 font-medium truncate">
+                  <ShieldCheck className="w-3.5 h-3.5 shrink-0 text-emerald-400" />
                   <span>Verified Game Marketplace</span>
                 </div>
-                <h1 className="font-vintage font-extrabold text-2xl sm:text-4xl text-white mt-0.5 truncate break-words">
+                <h1 className="font-vintage font-semibold text-2xl sm:text-4xl text-white mt-0.5 truncate break-words">
                   {game.title}
                 </h1>
-                <p className="text-xs sm:text-sm text-neutral-300 font-bold mt-1 font-mono tabular-nums">
+                <p className="text-xs sm:text-sm text-neutral-300 font-normal mt-1 font-mono tabular-nums">
                   {gameListings.length} matching {gameListings.length === 1 ? 'offer' : 'offers'} available
                 </p>
               </div>
@@ -184,10 +179,10 @@ export const GameMarketplacePage: React.FC = () => {
             <button
               type="button"
               onClick={() => setSelectedCategoryId('all')}
-              className={`px-4 py-2 rounded-full text-xs font-bold transition-all ${
+              className={`px-4 py-2 rounded-md text-xs font-medium transition-all ${
                 selectedCategoryId === 'all'
-                  ? 'btn-navy text-white shadow-xs'
-                  : 'black-subbox text-white hover:border-pink-300 border border-neutral-700'
+                  ? 'btn-navy shadow-xs'
+                  : 'black-subbox text-neutral-200 hover:text-white'
               }`}
             >
               All Offers
@@ -197,10 +192,10 @@ export const GameMarketplacePage: React.FC = () => {
                 key={cat.id}
                 type="button"
                 onClick={() => setSelectedCategoryId(cat.id)}
-                className={`px-4 py-2 rounded-full text-xs font-bold transition-all ${
+                className={`px-4 py-2 rounded-md text-xs font-medium transition-all ${
                   selectedCategoryId === cat.id
-                    ? 'btn-navy text-white shadow-xs'
-                    : 'black-subbox text-white hover:border-pink-300 border border-neutral-700'
+                    ? 'btn-navy shadow-xs'
+                    : 'black-subbox text-neutral-200 hover:text-white'
                 }`}
               >
                 {cat.name}
@@ -212,17 +207,19 @@ export const GameMarketplacePage: React.FC = () => {
 
       {/* Filter & Sort Controls Bar */}
       <section className="max-w-[1400px] w-full max-w-full min-w-0 mx-auto px-4 sm:px-6 space-y-6">
-        <div className="black-box rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 border border-neutral-800 shadow-sm min-w-0">
-          {/* Search within game offers */}
+        <div className="black-box rounded-md p-4 sm:p-5 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 min-w-0">
+          {/* Hardtekk Search within game offers */}
           <div className="relative flex-1 min-w-0">
-            <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <span aria-hidden="true" className="pointer-events-none absolute top-0 left-0 w-2 h-2 border-t-2 border-l-2 border-red-500 z-10" />
+            <span aria-hidden="true" className="pointer-events-none absolute top-0 right-0 w-2 h-2 border-t-2 border-r-2 border-red-500 z-10" />
+            <Search className="w-4 h-4 text-red-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder={`Search ${game.title} offers by keyword or seller...`}
               aria-label="Search game offers"
-              className="w-full black-input rounded-full pl-10 pr-4 py-2 text-xs sm:text-sm text-white font-semibold placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-white transition-all"
+              className="w-full black-input rounded-md pl-10 pr-4 py-2 text-xs sm:text-sm text-white font-medium placeholder:text-neutral-400 focus:outline-none transition-all"
             />
           </div>
 
@@ -230,14 +227,14 @@ export const GameMarketplacePage: React.FC = () => {
           <div className="flex flex-wrap items-center gap-3 min-w-0">
             {/* Delivery Speed Filter */}
             <div className="flex items-center gap-2">
-              <label htmlFor="delivery-filter" className="text-xs font-bold text-neutral-200 whitespace-nowrap">
+              <label htmlFor="delivery-filter" className="text-xs font-medium text-neutral-200 whitespace-nowrap">
                 Delivery:
               </label>
               <select
                 id="delivery-filter"
                 value={deliveryFilter}
                 onChange={(e) => setDeliveryFilter(e.target.value)}
-                className="black-input rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:ring-2 focus:ring-white font-bold"
+                className="black-input rounded-md px-3 py-1.5 text-xs text-white focus:outline-none font-medium"
               >
                 <option value="all">All Speeds</option>
                 {availableDeliverySpeeds.map((speed) => (
@@ -250,7 +247,7 @@ export const GameMarketplacePage: React.FC = () => {
 
             {/* Price & Rating Sort */}
             <div className="flex items-center gap-2">
-              <label htmlFor="price-sort" className="text-xs font-bold text-neutral-200 whitespace-nowrap">
+              <label htmlFor="price-sort" className="text-xs font-medium text-neutral-200 whitespace-nowrap">
                 Sort:
               </label>
               <select
@@ -259,7 +256,7 @@ export const GameMarketplacePage: React.FC = () => {
                 onChange={(e) =>
                   setPriceSort(e.target.value as 'none' | 'asc' | 'desc' | 'rating')
                 }
-                className="black-input rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:ring-2 focus:ring-white font-bold"
+                className="black-input rounded-md px-3 py-1.5 text-xs text-white focus:outline-none font-medium"
               >
                 <option value="none">Recommended</option>
                 <option value="asc">Price: Low to High</option>
@@ -272,10 +269,10 @@ export const GameMarketplacePage: React.FC = () => {
             <button
               type="button"
               onClick={() => setInStockOnly((v) => !v)}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
+              className={`px-3.5 py-1.5 rounded-md text-xs font-medium transition-all whitespace-nowrap shrink-0 ${
                 inStockOnly
                   ? 'btn-navy text-white shadow-xs'
-                  : 'black-subbox text-white border border-neutral-700'
+                  : 'black-subbox text-neutral-200 hover:text-white'
               }`}
             >
               {inStockOnly ? 'In Stock Only: ON' : 'Include Out of Stock'}
@@ -285,12 +282,11 @@ export const GameMarketplacePage: React.FC = () => {
 
         {/* Listings Grid */}
         {gameListings.length === 0 ? (
-          <div className="black-box rounded-3xl p-12 text-center space-y-3 border border-neutral-800">
-            <SlidersHorizontal className="w-8 h-8 text-neutral-300 mx-auto" />
-            <h2 className="font-display font-black text-lg text-white">
+          <div className="black-box rounded-md p-10 sm:p-12 text-center space-y-3">
+            <h2 className="font-display font-semibold text-lg text-white">
               No matching offers found for {game.title}
             </h2>
-            <p className="text-xs text-neutral-300 font-medium max-w-md mx-auto">
+            <p className="text-xs text-neutral-300 font-normal max-w-md mx-auto">
               Either no offers have been published for this category yet, or your active filters
               excluded them.
             </p>
@@ -303,7 +299,7 @@ export const GameMarketplacePage: React.FC = () => {
                 setPriceSort('none');
                 setInStockOnly(false);
               }}
-              className="btn-navy px-4 py-2 rounded-full text-white font-bold text-xs shadow-sm hover:scale-102 transition-transform"
+              className="btn-navy px-4 py-2 rounded-md text-white font-medium text-xs shadow-sm hover:scale-102 transition-transform"
             >
               Reset Offer Filters
             </button>
@@ -314,12 +310,12 @@ export const GameMarketplacePage: React.FC = () => {
               <Link
                 key={offer.id}
                 to={`/listing/${offer.id}`}
-                className="group black-box hover:black-box-strong rounded-2xl p-5 flex flex-col justify-between gap-4 border border-neutral-800 hover:border-neutral-600 hover:shadow-[0_14px_32px_rgba(0,0,0,0.5)] transition-all duration-200 hover:-translate-y-1 min-w-0 overflow-hidden"
+                className="group black-box rounded-md p-5 flex flex-col justify-between gap-4 hover:border-red-500/75 hover:shadow-[0_18px_40px_rgba(0,0,0,0.75),0_0_24px_rgba(239,68,68,0.28)] transition-all duration-200 hover:-translate-y-1 min-w-0 overflow-hidden"
               >
                 <div className="space-y-3 min-w-0">
-                  <div className="flex items-center justify-between text-xs text-neutral-300 font-medium">
-                    <span className="font-bold text-white truncate">{offer.categoryName}</span>
-                    <span className="inline-flex items-center gap-1 text-emerald-400 font-bold shrink-0">
+                  <div className="flex items-center justify-between text-xs text-neutral-300 font-normal">
+                    <span className="font-medium text-white truncate">{offer.categoryName}</span>
+                    <span className="inline-flex items-center gap-1 text-emerald-400 font-medium shrink-0">
                       <Clock className="w-3.5 h-3.5 text-emerald-400" />
                       {offer.deliverySpeed}
                     </span>
@@ -331,38 +327,38 @@ export const GameMarketplacePage: React.FC = () => {
                         src={offer.imageUrl}
                         alt={offer.title}
                         referrerPolicy="no-referrer"
-                        className="w-14 h-14 rounded-xl object-cover bg-neutral-900 border border-neutral-700 shadow-xs shrink-0"
+                        className="w-14 h-14 rounded-md object-cover bg-neutral-950 border border-red-500/40 shadow-xs shrink-0"
                       />
                     )}
                     <div className="min-w-0 flex-1">
-                      <h3 className="font-vintage font-bold text-base text-white group-hover:text-pink-300 transition-colors line-clamp-2 break-words">
+                      <h3 className="font-vintage font-medium text-base text-white group-hover:text-red-300 transition-colors line-clamp-2 break-words">
                         {offer.title}
                       </h3>
-                      <p className="text-xs text-neutral-300 font-medium line-clamp-2 mt-1 break-words">
+                      <p className="text-xs text-neutral-300 font-normal line-clamp-2 mt-1 break-words">
                         {offer.description}
                       </p>
                     </div>
                   </div>
                 </div>
 
-                <div className="pt-3.5 border-t border-neutral-800 flex items-center justify-between gap-4 min-w-0">
+                <div className="pt-3.5 border-t border-red-950/70 flex items-center justify-between gap-4 min-w-0">
                   <div className="text-xs text-neutral-300 flex items-center gap-1.5 min-w-0 flex-1">
-                    <span className="text-white font-bold truncate">
+                    <span className="text-white font-medium truncate">
                       {offer.sellerName}
                     </span>
                     <span aria-hidden="true" className="text-neutral-600">·</span>
-                    <span className="inline-flex items-center gap-1 text-white font-mono font-bold tabular-nums shrink-0">
+                    <span className="inline-flex items-center gap-1 text-white font-mono font-medium tabular-nums shrink-0">
                       <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
                       {Number(offer.sellerRating).toFixed(1)}
                     </span>
                     <span aria-hidden="true" className="text-neutral-600">·</span>
-                    <span className="font-mono tabular-nums text-neutral-300 font-semibold shrink-0">
+                    <span className="font-mono tabular-nums text-neutral-300 font-normal shrink-0">
                       {offer.stock > 0 ? `${offer.stock} left` : '0 left'}
                     </span>
                   </div>
 
                   <div className="text-right shrink-0">
-                    <div className="font-mono font-black text-lg text-white tabular-nums">
+                    <div className="font-mono font-semibold text-lg text-white tabular-nums">
                       {formatPrice(offer.price)}
                     </div>
                   </div>
