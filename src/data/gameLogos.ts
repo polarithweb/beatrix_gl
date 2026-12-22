@@ -335,6 +335,7 @@ export const GAME_LOGOS: Record<string, string> = {
   'typesoul': 'https://tr.rbxcdn.com/180DAY-95cec754219956ebd33e5bdf165145df/150/150/Image/Webp/noFilter',
   'uma-musume-pretty-derby': 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3224770/8ec1b9ecbdf9af10a1c21aaf1b2a2f3be58bf097/capsule_231x87.jpg?t=1773306345',
   'universal-tower-defense': 'https://tr.rbxcdn.com/180DAY-4de0f35419489ec46fb6ad03db465b58/150/150/Image/Webp/noFilter',
+  'valorant': 'https://upload.wikimedia.org/wikipedia/commons/f/fc/Valorant_logo_-_pink_color_version_(cropped).png',
   'volleyball-legends': 'https://tr.rbxcdn.com/180DAY-cf0083a5568c9e4635752793c6116da0/150/150/Image/Webp/noFilter',
   'vv-ultimatum': 'https://tr.rbxcdn.com/180DAY-750433f96bd64d145e4eb9eb07a7e9f8/150/150/Image/Webp/noFilter',
   'war-thunder': 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/236390/1ebb0fdc38fc6f27dae69ba750d0d489ed55fe6f/capsule_184x69.jpg?t=1794405808',

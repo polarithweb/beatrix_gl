@@ -163,7 +163,8 @@ describe('Games Catalogue & Top 20 Integrity', () => {
     const top20Slugs = [...top20Section.matchAll(/slug:\s*'([a-z0-9-]+)'/g)].map((m) => m[1]);
 
     assert.equal(csvTitles.length, 338);
-    assert.equal(catalogueTitles.length, 356);
+    assert.equal(catalogueTitles.length, 357);
+    assert.ok(catalogueTitles.includes('Valorant'), 'Expected catalogue to include Valorant');
     assert.equal(top20Slugs.length, 20);
     assert.match(catalogueSource, /iconUrl:\s*GAME_LOGOS\[slug\]\s*\|\|\s*''/);
     assert.match(catalogueSource, /bannerUrl:\s*''/);

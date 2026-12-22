@@ -571,6 +571,7 @@ export const RAW_CATALOGUE_TITLES: string[] = [
   'TYPE://SOUL',
   'Uma Musume Pretty Derby',
   'Universal Tower Defense',
+  'Valorant',
   'Volleyball Legends',
   'VV: Ultimatum',
   'War Thunder',
